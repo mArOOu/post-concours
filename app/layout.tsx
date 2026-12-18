@@ -15,9 +15,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MedMatch Algeria",
+  title: "MedMatch Algeria — Orientation post-concours de résidanat",
   description:
-    "Find the residency specialty that best matches your personality, preferences, and career goals in Algeria.",
+    "Trouvez la spécialité médicale faite pour vous en Algérie grâce à un test rapide et aux retours réels des résidents et spécialistes.",
 };
 
 export default function RootLayout({
@@ -27,7 +27,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="fr"
       suppressHydrationWarning
       className={`${manrope.variable} ${ibmPlexMono.variable} h-full antialiased`}>
       <body

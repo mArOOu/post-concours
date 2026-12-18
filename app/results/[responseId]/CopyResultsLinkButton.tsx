@@ -18,9 +18,9 @@ export default function CopyResultsLinkButton() {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      setFeedback("Link copied!");
+      setFeedback("Lien copié !");
     } catch {
-      setFeedback("Could not copy link.");
+      setFeedback("Impossible de copier le lien.");
     }
 
     if (timeoutId.current !== null) {
@@ -30,13 +30,13 @@ export default function CopyResultsLinkButton() {
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex w-full items-center gap-2 sm:w-auto">
       <button
         type="button"
         onClick={handleCopy}
-        className="ui-button ui-button-secondary"
+        className="ui-button ui-button-secondary min-h-12 w-full justify-center sm:w-auto"
       >
-        Copy link
+        Copier le lien
       </button>
       <span className="text-sm text-muted" aria-live="polite">
         {feedback}

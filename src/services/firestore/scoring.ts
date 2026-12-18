@@ -107,12 +107,12 @@ export function computeScoresWithQuestions(
   );
 
   const results: ScoringResult[] = specialties.map((specialty) => {
-    const canonicalSpecialty = ALGERIAN_SPECIALTIES.find(
+    const canonicalProfile = ALGERIAN_SPECIALTIES.find(
       (candidate) =>
         candidate.slug === specialty.slug || candidate.id === specialty.id,
-    );
+    )?.attributeScores;
     const profile: Record<string, number> = {
-      ...(canonicalSpecialty?.attributeScores ?? {}),
+      ...(canonicalProfile ?? {}),
       ...(specialty.attributeScores ?? {}),
     };
     let weightedDiff = 0;

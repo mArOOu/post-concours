@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
 interface SpecialtyExplorerItem {
   id: string;
@@ -63,8 +64,8 @@ export default function SpecialtiesExplorerClient({
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Nom, domaine ou mot-clé"
-          className="ui-input mt-2 w-full"
+          placeholder="Nom, domaine ou mot-clé..."
+          className="ui-input mt-2 min-h-12 w-full"
         />
       </label>
 
@@ -87,7 +88,7 @@ export default function SpecialtiesExplorerClient({
               type="button"
               aria-pressed={isActive}
               onClick={() => setCategory(filter.id)}
-              className={`ui-chip transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+              className={`ui-chip min-h-12 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                 isActive
                   ? "border-accent bg-accent text-accent-foreground"
                   : "hover:border-accent"
@@ -115,7 +116,7 @@ export default function SpecialtiesExplorerClient({
             onClick={resetFilters}
             className="ui-button ui-button-secondary mt-5"
           >
-            Reset filters
+            Réinitialiser
           </button>
         </div>
       ) : (
@@ -129,7 +130,7 @@ export default function SpecialtiesExplorerClient({
               <div className="mb-3">
                 <h2 className="text-xl font-semibold">{specialty.name}</h2>
                 <span className="mt-1 text-xs uppercase tracking-wider text-muted">
-                  {specialty.category}
+                  {getSpecialtyCategoryLabel(specialty.category)}
                 </span>
               </div>
               {specialty.shortSummary && (

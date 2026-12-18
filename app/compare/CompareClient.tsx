@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
+import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
 type CompareSpecialty = {
   id: string;
@@ -119,14 +120,8 @@ export default function CompareClient({
     return (
       <div className="mt-8 rounded-2xl border border-dashed border-border p-8 text-center">
         <p className="text-muted">
-          Add at least two active specialties to compare them.
+          Il faut au moins deux spécialités disponibles pour les comparer.
         </p>
-        <Link
-          href="/admin/specialties"
-          className="ui-button ui-button-primary mt-5"
-        >
-          Open specialty editor
-        </Link>
       </div>
     );
   }
@@ -135,11 +130,11 @@ export default function CompareClient({
     <div className="mt-8 space-y-6">
       <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
         <label className="block space-y-2">
-          <span className="text-sm font-medium">First specialty</span>
+          <span className="text-sm font-medium">Première spécialité</span>
           <select
             value={leftId}
             onChange={(event) => selectLeft(event.target.value)}
-            className="ui-select w-full"
+            className="ui-select min-h-12 w-full"
           >
             {specialties.map((specialty) => (
               <option key={specialty.id} value={specialty.id}>
@@ -151,7 +146,7 @@ export default function CompareClient({
 
         <button
           type="button"
-          aria-label="Swap specialties"
+          aria-label="Inverser les spécialités"
           onClick={() => {
             setLeftId(rightId);
             setRightId(leftId);
@@ -160,15 +155,15 @@ export default function CompareClient({
           className="ui-button ui-button-secondary justify-center"
         >
           <span aria-hidden="true">⇄</span>
-          <span className="sm:sr-only">Swap</span>
+          <span className="sm:sr-only">Inverser</span>
         </button>
 
         <label className="block space-y-2">
-          <span className="text-sm font-medium">Second specialty</span>
+          <span className="text-sm font-medium">Deuxième spécialité</span>
           <select
             value={rightId}
             onChange={(event) => selectRight(event.target.value)}
-            className="ui-select w-full"
+            className="ui-select min-h-12 w-full"
           >
             {specialties.map((specialty) => (
               <option key={specialty.id} value={specialty.id}>
@@ -185,7 +180,7 @@ export default function CompareClient({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-                  {specialty.category}
+                  {getSpecialtyCategoryLabel(specialty.category)}
                 </p>
                 <h2 className="mt-2 text-2xl font-semibold">
                   {specialty.name}
@@ -193,9 +188,9 @@ export default function CompareClient({
               </div>
               <Link
                 href={`/specialties/${specialty.slug}`}
-                className="text-sm text-accent hover:underline"
+                className="inline-flex min-h-12 items-center text-sm text-accent hover:underline"
               >
-                View profile
+                Voir la fiche
               </Link>
             </div>
             <p className="mt-4 text-sm leading-6 text-muted">
@@ -205,9 +200,12 @@ export default function CompareClient({
         ))}
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-border/40 bg-white/40">
-        <div className="grid grid-cols-[1fr_1fr_1fr] border-b border-border/40 bg-muted/20 px-4 py-3 text-sm font-medium">
-          <span>Dimension</span>
+      <section
+        className="space-y-3 md:space-y-0 md:overflow-hidden md:rounded-2xl md:border md:border-border/40 md:bg-white/40"
+        aria-label="Comparaison des 12 critères"
+      >
+        <div className="hidden grid-cols-[minmax(12rem,1fr)_1fr_1fr] border-b border-border/40 bg-muted/20 px-4 py-3 text-sm font-medium md:grid">
+          <span>Critère</span>
           <span className="text-center">{left.name}</span>
           <span className="text-center">{right.name}</span>
         </div>
@@ -217,27 +215,42 @@ export default function CompareClient({
           return (
             <div
               key={id}
-              className="grid grid-cols-[1fr_1fr_1fr] items-center gap-3 border-b border-border/20 px-4 py-4 last:border-b-0"
+              className="grid gap-3 rounded-xl border border-border/40 bg-white/40 p-4 md:items-center md:rounded-none md:border-x-0 md:border-t-0 md:border-b md:border-border/20 md:p-4 last:md:border-b-0 md:grid-cols-[minmax(12rem,1fr)_1fr_1fr]"
             >
-              <span className="text-sm text-muted">{name}</span>
-              {[leftScore, rightScore].map((value, index) => {
+              <h3 className="text-sm font-semibold md:font-medium md:text-muted">
+                {name}
+              </h3>
+              {[
+                { specialty: left, value: leftScore },
+                { specialty: right, value: rightScore },
+              ].map(({ specialty, value }) => {
                 const clamped = Math.max(0, Math.min(5, value));
                 const formatted = Number.isInteger(clamped)
                   ? String(clamped)
                   : clamped.toFixed(1);
                 return (
                   <div
-                    key={`${id}-${index}`}
-                    className="flex items-center gap-2"
+                    key={`${id}-${specialty.id}`}
+                    className="grid grid-cols-[minmax(0,6.5rem)_1fr_auto] items-center gap-2 md:flex"
                   >
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted/20">
+                    <span className="truncate text-xs text-muted md:hidden">
+                      {specialty.name}
+                    </span>
+                    <div
+                      className="h-2 flex-1 overflow-hidden rounded-full bg-muted/20"
+                      role="progressbar"
+                      aria-label={`${specialty.name} : ${name}`}
+                      aria-valuemin={1}
+                      aria-valuemax={5}
+                      aria-valuenow={clamped}
+                    >
                       <div
                         className="h-full rounded-full bg-accent"
                         style={{ width: `${clamped * 20}%` }}
                       />
                     </div>
-                    <span className="w-8 text-right text-sm font-semibold">
-                      {formatted}
+                    <span className="whitespace-nowrap text-right text-sm font-semibold">
+                      {formatted} / 5
                     </span>
                   </div>
                 );
@@ -250,14 +263,14 @@ export default function CompareClient({
       <div className="grid gap-4 lg:grid-cols-2">
         {[left, right].map((specialty) => (
           <section key={`${specialty.id}-details`} className="ui-card p-5">
-            <h2 className="text-lg font-semibold">Training and trade-offs</h2>
+            <h2 className="text-lg font-semibold">Formation et points clés</h2>
             <p className="mt-2 text-sm leading-6 text-muted">
               {specialty.residency}
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
                 <h3 className="text-sm font-semibold text-emerald-700">
-                  Strengths
+                  Points forts
                 </h3>
                 <ul className="mt-2 space-y-1 text-sm text-muted">
                   {specialty.pros.slice(0, 3).map((item) => (
@@ -267,7 +280,7 @@ export default function CompareClient({
               </div>
               <div>
                 <h3 className="text-sm font-semibold text-red-700">
-                  Trade-offs
+                  Points faibles
                 </h3>
                 <ul className="mt-2 space-y-1 text-sm text-muted">
                   {specialty.cons.slice(0, 3).map((item) => (

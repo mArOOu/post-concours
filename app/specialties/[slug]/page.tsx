@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import PublicShell from "@/src/components/layout/PublicShell";
 import { ALGERIAN_SPECIALTIES, CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
 import { listFaqs } from "@/src/services/firestore/faq";
 import { listInterviews } from "@/src/services/firestore/interviews";
@@ -8,6 +9,7 @@ import {
   getSpecialtyBySlug,
   type SpecialtyRecord,
 } from "@/src/services/firestore/specialties";
+import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
 export const revalidate = 60;
 
@@ -40,7 +42,7 @@ export default async function SpecialtyDetailPage({
   try {
     specialty = await getSpecialtyBySlug(slug);
   } catch (error) {
-    console.error(`Could not load specialty "${slug}" from Firestore.`, error);
+    console.error(`Impossible de charger la spécialité "${slug}".`, error);
   }
 
   if (!specialty) {
@@ -53,15 +55,15 @@ export default async function SpecialtyDetailPage({
 
   const [attributeDefinitions, interviews, faqs] = await Promise.all([
     listAttributeDefinitions().catch((error: unknown) => {
-      console.error("Could not load attribute definitions.", error);
+      console.error("Impossible de charger les dimensions.", error);
       return [];
     }),
     listInterviews().catch((error: unknown) => {
-      console.error("Could not load resident interviews.", error);
+      console.error("Impossible de charger les témoignages.", error);
       return [];
     }),
     listFaqs().catch((error: unknown) => {
-      console.error("Could not load FAQs.", error);
+      console.error("Impossible de charger les questions fréquentes.", error);
       return [];
     }),
   ]);
@@ -73,8 +75,8 @@ export default async function SpecialtyDetailPage({
   };
   const scoreSource =
     "source" in specialty && specialty.source === "resident-survey"
-      ? "Resident survey"
-      : "Baseline estimate";
+      ? "Basé sur des avis terrain"
+      : "Estimation initiale";
   const residentInterviewIds =
     "residentInterviewIds" in specialty
       ? specialty.residentInterviewIds ?? []
@@ -102,177 +104,191 @@ export default async function SpecialtyDetailPage({
   });
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
-      <section className="ui-surface-elevated p-8 sm:p-10 lg:p-12">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <Link href="/specialties" className="ui-button ui-button-secondary">
-            Back to specialties
-          </Link>
-          <Link href="/questionnaire" className="ui-button ui-button-primary">
-            Take the questionnaire
-          </Link>
-        </div>
+    <PublicShell>
+      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
+        <section className="ui-surface-elevated p-6 sm:p-10 lg:p-12">
+          <div className="mb-6 flex flex-wrap gap-3">
+            <Link
+              href="/specialties"
+              className="ui-button ui-button-secondary min-h-12"
+            >
+              ← Retour aux spécialités
+            </Link>
+            <Link
+              href="/questionnaire"
+              className="ui-button ui-button-primary min-h-12"
+            >
+              Faire le test
+            </Link>
+          </div>
 
-        <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted">
-          Specialty details
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">
-          {specialty.name}
-        </h1>
-        <p className="mt-2 text-sm text-muted capitalize">
-          {specialty.category}
-        </p>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
+            Fiche de spécialité
+          </p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+            {specialty.name}
+          </h1>
+          <p className="mt-2 text-sm text-muted">
+            {getSpecialtyCategoryLabel(specialty.category)}
+          </p>
 
-        <div className="mt-8 grid gap-6 sm:grid-cols-2">
-          <section>
-            <h2 className="text-lg font-semibold">Overview</h2>
-            <p className="mt-2 leading-relaxed text-muted">
-              {specialty.overview}
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold">Typical day</h2>
-            <p className="mt-2 leading-relaxed text-muted">
-              {specialty.typicalDay}
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold">Residency training</h2>
-            <p className="mt-2 leading-relaxed text-muted">
-              {specialty.residency}
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-semibold">Keywords</h2>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {(specialty.keywords ?? []).map((keyword) => (
-                <span key={keyword} className="ui-chip">
-                  {keyword}
-                </span>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        {specialty.commonDiseases && specialty.commonDiseases.length > 0 && (
-          <section className="mt-8">
-            <h2 className="text-lg font-semibold">Common conditions</h2>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {specialty.commonDiseases.map((disease) => (
-                <span key={disease} className="ui-chip">
-                  {disease}
-                </span>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {((specialty.pros?.length ?? 0) > 0 || (specialty.cons?.length ?? 0) > 0) && (
-          <section className="mt-8 grid gap-4 sm:grid-cols-2">
+          <div className="mt-8 grid gap-6 sm:grid-cols-2">
             <section>
-              <h2 className="text-lg font-semibold text-emerald-700">Pros</h2>
-              <ul className="mt-2 space-y-1">
-                {(specialty.pros ?? []).map((pro) => (
-                  <li
-                    key={pro}
-                    className="flex items-start gap-2 text-sm text-muted"
-                  >
-                    <span className="mt-0.5 text-emerald-600">+</span>
-                    {pro}
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section>
-              <h2 className="text-lg font-semibold text-red-700">Cons</h2>
-              <ul className="mt-2 space-y-1">
-                {(specialty.cons ?? []).map((con) => (
-                  <li
-                    key={con}
-                    className="flex items-start gap-2 text-sm text-muted"
-                  >
-                    <span className="mt-0.5 text-red-500">-</span>
-                    {con}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </section>
-        )}
-
-        <section className="mt-10">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-semibold">
-                Profil de la spécialité
-              </h2>
-              <p className="mt-2 text-sm text-muted">
-                Repères indicatifs sur une échelle de 1 à 5.
+              <h2 className="text-lg font-semibold">En bref</h2>
+              <p className="mt-2 leading-relaxed text-muted">
+                {specialty.overview}
               </p>
+            </section>
+
+            <section>
+              <h2 className="text-lg font-semibold">Une journée type</h2>
+              <p className="mt-2 leading-relaxed text-muted">
+                {specialty.typicalDay}
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-lg font-semibold">Le résidanat</h2>
+              <p className="mt-2 leading-relaxed text-muted">
+                {specialty.residency}
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-lg font-semibold">Mots-clés</h2>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(specialty.keywords ?? []).map((keyword) => (
+                  <span key={keyword} className="ui-chip">
+                    {keyword}
+                  </span>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          {specialty.commonDiseases && specialty.commonDiseases.length > 0 && (
+            <section className="mt-8">
+              <h2 className="text-lg font-semibold">
+                Pathologies fréquentes
+              </h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {specialty.commonDiseases.map((disease) => (
+                  <span key={disease} className="ui-chip">
+                    {disease}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {((specialty.pros?.length ?? 0) > 0 ||
+            (specialty.cons?.length ?? 0) > 0) && (
+            <section className="mt-8 grid gap-4 sm:grid-cols-2">
+              <section>
+                <h2 className="text-lg font-semibold text-emerald-700">
+                  Points forts
+                </h2>
+                <ul className="mt-2 space-y-1">
+                  {(specialty.pros ?? []).map((pro) => (
+                    <li
+                      key={pro}
+                      className="flex items-start gap-2 text-sm text-muted"
+                    >
+                      <span className="mt-0.5 text-emerald-600">+</span>
+                      {pro}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section>
+                <h2 className="text-lg font-semibold text-red-700">
+                  Points faibles
+                </h2>
+                <ul className="mt-2 space-y-1">
+                  {(specialty.cons ?? []).map((con) => (
+                    <li
+                      key={con}
+                      className="flex items-start gap-2 text-sm text-muted"
+                    >
+                      <span className="mt-0.5 text-red-500">−</span>
+                      {con}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </section>
+          )}
+
+          <section className="mt-10">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-semibold">
+                  Profil de la spécialité
+                </h2>
+                <p className="mt-2 text-sm text-muted">
+                  Repères indicatifs sur une échelle de 1 à 5.
+                </p>
+              </div>
+              <span className="ui-chip">{scoreSource}</span>
             </div>
-            <span className="ui-chip">{scoreSource}</span>
-          </div>
 
-          <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
-            {CANONICAL_ATTRIBUTES.map((attribute) => {
-              const score = attributeScores[attribute.id];
-              const hasScore =
-                typeof score === "number" && Number.isFinite(score);
-              const displayScore = hasScore
-                ? Math.max(1, Math.min(5, score))
-                : null;
-              const label =
-                attributeDefinitions.find(
-                  (definition) => definition.id === attribute.id,
-                )?.name ?? attribute.name;
-              const width = displayScore
-                ? `${(displayScore / 5) * 100}%`
-                : "0%";
+            <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
+              {CANONICAL_ATTRIBUTES.map((attribute) => {
+                const score = attributeScores[attribute.id];
+                const hasScore =
+                  typeof score === "number" && Number.isFinite(score);
+                const displayScore = hasScore
+                  ? Math.max(1, Math.min(5, score))
+                  : null;
+                const label =
+                  attributeDefinitions.find(
+                    (definition) => definition.id === attribute.id,
+                  )?.name ?? attribute.name;
+                const width = displayScore
+                  ? `${(displayScore / 5) * 100}%`
+                  : "0%";
 
-              return (
-                <div key={attribute.id}>
-                  <div className="mb-2 flex items-center justify-between gap-3 text-sm">
-                    <span className="font-medium">{label}</span>
-                    <span className="shrink-0 text-muted">
-                      {displayScore === null
-                        ? "— / 5"
-                        : `${Number.isInteger(displayScore) ? displayScore : displayScore.toFixed(1)} / 5`}
-                    </span>
-                  </div>
-                  <div
-                    className="h-2 overflow-hidden rounded-full bg-accent/15"
-                    role="progressbar"
-                    aria-label={label}
-                    aria-valuemin={1}
-                    aria-valuemax={5}
-                    aria-valuenow={displayScore ?? undefined}
-                  >
+                return (
+                  <div key={attribute.id}>
+                    <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                      <span className="font-medium">{label}</span>
+                      <span className="shrink-0 text-muted">
+                        {displayScore === null
+                          ? "— / 5"
+                          : `${Number.isInteger(displayScore) ? displayScore : displayScore.toFixed(1)} / 5`}
+                      </span>
+                    </div>
                     <div
-                      className="h-full rounded-full bg-accent"
-                      style={{ width }}
-                    />
+                      className="h-2 overflow-hidden rounded-full bg-accent/15"
+                      role="progressbar"
+                      aria-label={label}
+                      aria-valuemin={1}
+                      aria-valuemax={5}
+                      aria-valuenow={displayScore ?? undefined}
+                    >
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{ width }}
+                      />
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                );
+              })}
+            </div>
+          </section>
 
-        <section className="mt-12">
-          <h2 className="text-2xl font-semibold">
-            Témoignages de résidents, assistants et spécialistes
-          </h2>
-          {approvedInterviews.length === 0 ? (
-            <p className="ui-card mt-4 p-5 text-sm leading-relaxed text-muted">
-              Les témoignages de professionnels pour cette spécialité sont
-              actuellement en cours de collecte.
-            </p>
-          ) : (
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              {approvedInterviews.map((interview) => {
+          <section className="mt-12">
+            <h2 className="text-2xl font-semibold">
+              Avis de résidents, assistants et spécialistes
+            </h2>
+            {approvedInterviews.length === 0 ? (
+              <p className="ui-card mt-4 p-5 text-sm leading-relaxed text-muted">
+                Nous recueillons actuellement des témoignages sur cette
+                spécialité.
+              </p>
+            ) : (
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                {approvedInterviews.map((interview) => {
                 const info = interview.residentInfo;
                 const residentYear = info?.year
                   ? /^r/i.test(info.year)
@@ -290,9 +306,9 @@ export default async function SpecialtyDetailPage({
                         ? info.year
                           ? `Spécialiste · ${info.year}`
                           : "Spécialiste"
-                        : info?.year
-                          ? `Professionnel · ${info.year}`
-                          : "Professionnel de santé";
+                          : info?.year
+                            ? `Professionnel · ${info.year}`
+                            : "Professionnel de santé";
                 const metadata = [roleLabel, info?.wilaya]
                   .filter((part): part is string => Boolean(part))
                   .join(" · ");
@@ -324,9 +340,7 @@ export default async function SpecialtyDetailPage({
                           </p>
                         )}
                       </div>
-                      {rating && (
-                        <span className="ui-chip">{rating} / 5</span>
-                      )}
+                      {rating && <span className="ui-chip">{rating} / 5</span>}
                     </div>
                     {details.length > 0 && (
                       <dl className="mt-4 space-y-3">
@@ -344,43 +358,47 @@ export default async function SpecialtyDetailPage({
                     )}
                   </article>
                 );
-              })}
-            </div>
-          )}
-        </section>
-
-        {relatedFaqs.length > 0 && (
-          <section className="mt-12">
-            <h2 className="text-2xl font-semibold">
-              Questions fréquentes
-            </h2>
-            <div className="mt-4 space-y-3">
-              {relatedFaqs.map((faq) => (
-                <details key={faq.id} className="ui-card p-5">
-                  <summary className="cursor-pointer font-semibold">
-                    {faq.question}
-                  </summary>
-                  <p className="mt-3 text-sm leading-relaxed text-muted">
-                    {faq.answer}
-                  </p>
-                </details>
-              ))}
-            </div>
+                })}
+              </div>
+            )}
           </section>
-        )}
 
-        <div className="mt-10 flex flex-wrap gap-3">
-          <Link
-            href={`/compare?left=${specialty.slug}`}
-            className="ui-button ui-button-secondary"
-          >
-            Compare with another
-          </Link>
-          <Link href="/questionnaire" className="ui-button ui-button-primary">
-            Get my match
-          </Link>
-        </div>
-      </section>
-    </main>
+          {relatedFaqs.length > 0 && (
+            <section className="mt-12">
+              <h2 className="text-2xl font-semibold">
+                Questions fréquentes
+              </h2>
+              <div className="mt-4 space-y-3">
+                {relatedFaqs.map((faq) => (
+                  <details key={faq.id} className="ui-card p-5">
+                    <summary className="min-h-12 cursor-pointer py-2 font-semibold">
+                      {faq.question}
+                    </summary>
+                    <p className="mt-3 text-sm leading-relaxed text-muted">
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+            <Link
+              href={`/compare?left=${specialty.slug}`}
+              className="ui-button ui-button-secondary min-h-12 justify-center"
+            >
+              Comparer avec une autre spécialité
+            </Link>
+            <Link
+              href="/questionnaire"
+              className="ui-button ui-button-primary min-h-12 justify-center"
+            >
+              Faire le test
+            </Link>
+          </div>
+        </section>
+      </main>
+    </PublicShell>
   );
 }

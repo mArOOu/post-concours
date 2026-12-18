@@ -8,10 +8,11 @@ import {
 
 export interface ResponseRecord {
   id: string;
-  answers: Record<string, number>; // questionId → score (1-10)
+  answers: Record<string, number>; // questionId → score (1–5)
   completed: boolean;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+  expiresAt?: Timestamp;
 }
 
 export type CreateResponseInput = Omit<ResponseRecord, "createdAt" | "updatedAt">;
@@ -46,6 +47,9 @@ export async function createResponse(input: CreateResponseInput): Promise<Respon
     id: input.id,
     createdAt: timestamp,
     updatedAt: timestamp,
+    expiresAt: Timestamp.fromMillis(
+      Date.now() + 90 * 24 * 60 * 60 * 1000,
+    ),
   };
 
   await responsesCollection.doc(input.id).set(record);

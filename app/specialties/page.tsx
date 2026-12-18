@@ -1,4 +1,4 @@
-import Link from "next/link";
+import PublicShell from "@/src/components/layout/PublicShell";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 import { ALGERIAN_SPECIALTIES } from "@/src/constants/medmatchData";
 import SpecialtiesExplorerClient from "./SpecialtiesExplorerClient";
@@ -10,7 +10,7 @@ export default async function SpecialtiesPage() {
   try {
     specialties = await listSpecialties();
   } catch (error) {
-    console.error("Could not load specialties from Firestore.", error);
+    console.error("Impossible de charger les spécialités.", error);
   }
 
   const activeSpecialties = specialties.filter(
@@ -37,33 +37,24 @@ export default async function SpecialtiesPage() {
     }));
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
-      <section className="ui-surface-elevated p-8 sm:p-10 lg:p-12">
-        <div className="mb-8 flex items-center justify-between gap-4">
-          <Link href="/" className="ui-button ui-button-secondary">
-            Back home
-          </Link>
-          <Link href="/questionnaire" className="ui-button ui-button-primary">
-            Take the questionnaire
-          </Link>
-          <Link href="/compare" className="ui-button ui-button-secondary">
-            Compare specialties
-          </Link>
-        </div>
+      <PublicShell>
+        <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
+          <section className="ui-surface-elevated p-6 sm:p-10 lg:p-12">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
+              Répertoire
+            </p>
+            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+              Les spécialités du résidanat
+            </h1>
+            <p className="mt-5 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
+              Parcourez les 42 spécialités disponibles en Algérie. Recherchez
+              par nom, domaine ou mot-clé, puis consultez les fiches et comparez
+              les possibilités.
+            </p>
 
-        <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted">
-          Explore specialties
-        </p>
-        <h1 className="mt-4 text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">
-          Algerian residency specialties.
-        </h1>
-        <p className="mt-6 max-w-3xl text-base leading-8 text-muted sm:text-lg">
-          Browse the specialties available in the Algerian residency system.
-          Take the questionnaire to get personalized recommendations.
-        </p>
-
-        <SpecialtiesExplorerClient specialties={display} />
-      </section>
-    </main>
+            <SpecialtiesExplorerClient specialties={display} />
+          </section>
+        </main>
+      </PublicShell>
   );
 }

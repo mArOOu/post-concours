@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { ALGERIAN_SPECIALTIES } from "../src/constants/medmatchData";
+import { computeScoresWithQuestions } from "../src/services/firestore/scoring";
+
+const oneAttributeModel = { weights: { lifestyle: 1 } };
+const lifestyleSpecialty = {
+  id: "test-specialty",
+  slug: "test-specialty",
+  name: "Spécialité de test",
+  attributeScores: { lifestyle: 5 },
+};
+
+const perfectMatch = computeScoresWithQuestions(
+  { q1: 5 },
+  oneAttributeModel,
+  [lifestyleSpecialty],
+  [{ id: "q1", traitIds: ["lifestyle"] }],
+)[0];
+assert.equal(perfectMatch.matchScore, 100);
+
+const oppositeMatch = computeScoresWithQuestions(
+  { q1: 1 },
+  oneAttributeModel,
+  [lifestyleSpecialty],
+  [{ id: "q1", traitIds: ["lifestyle"] }],
+)[0];
+assert.equal(oppositeMatch.matchScore, 0);
+
+const reverseFivePointMatch = computeScoresWithQuestions(
+  { q1: 1 },
+  oneAttributeModel,
+  [lifestyleSpecialty],
+  [
+    {
+      id: "q1",
+      traitIds: ["lifestyle"],
+      reverseScored: true,
+      scaleMin: 1,
+      scaleMax: 5,
+    },
+  ],
+)[0];
+assert.equal(reverseFivePointMatch.matchScore, 100);
+
+const reverseTenPointMatch = computeScoresWithQuestions(
+  { q1: 1 },
+  oneAttributeModel,
+  [lifestyleSpecialty],
+  [
+    {
+      id: "q1",
+      traitIds: ["lifestyle"],
+      reverseScored: true,
+      scaleMin: 1,
+      scaleMax: 10,
+    },
+  ],
+)[0];
+assert.equal(reverseTenPointMatch.matchScore, 100);
+
+const ignoresInactiveAndSentinelAnswers = computeScoresWithQuestions(
+  { active: 5, inactive: 1, sentinel: 0 },
+  oneAttributeModel,
+  [lifestyleSpecialty],
+  [
+    { id: "active", traitIds: ["lifestyle"] },
+    { id: "inactive", traitIds: ["lifestyle"], active: false },
+    { id: "sentinel", traitIds: ["lifestyle"] },
+  ],
+)[0];
+assert.equal(ignoresInactiveAndSentinelAnswers.matchScore, 100);
+
+const canonicalCardiology = ALGERIAN_SPECIALTIES.find(
+  (specialty) => specialty.slug === "cardiologie",
+);
+assert.ok(canonicalCardiology);
+const baselineDimension = Object.entries(
+  canonicalCardiology.attributeScores,
+).find(([id, score]) => id !== "lifestyle" && score !== 3);
+assert.ok(baselineDimension);
+
+const [baselineAttribute, baselineScore] = baselineDimension;
+const partialLifestyleScore =
+  canonicalCardiology.attributeScores.lifestyle === 1 ? 5 : 1;
+const mergedPartialProfile = computeScoresWithQuestions(
+  { lifestyleQuestion: partialLifestyleScore, baselineQuestion: baselineScore },
+  {
+    weights: {
+      lifestyle: 1,
+      [baselineAttribute]: 1,
+    },
+  },
+  [
+    {
+      id: canonicalCardiology.id,
+      slug: canonicalCardiology.slug,
+      name: canonicalCardiology.name,
+      attributeScores: { lifestyle: partialLifestyleScore },
+    },
+  ],
+  [
+    { id: "lifestyleQuestion", traitIds: ["lifestyle"] },
+    { id: "baselineQuestion", traitIds: [baselineAttribute] },
+  ],
+)[0];
+assert.equal(mergedPartialProfile.matchScore, 100);
+
+const emptyWeightsResult = computeScoresWithQuestions(
+  { q1: 5 },
+  { weights: {} },
+  [lifestyleSpecialty],
+  [{ id: "q1", traitIds: ["lifestyle"] }],
+)[0];
+assert.equal(emptyWeightsResult.matchScore, 0);
+assert.ok(Number.isFinite(emptyWeightsResult.matchScore));
+
+console.log("Tous les tests du calcul ont réussi.");

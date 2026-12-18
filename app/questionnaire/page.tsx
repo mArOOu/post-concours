@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import PublicShell from "@/src/components/layout/PublicShell";
 
 interface Question {
   id: string;
@@ -20,6 +21,7 @@ interface QuestionnaireDraft {
 
 const DRAFT_KEY = "medmatch_questionnaire_draft_v1";
 const QUESTIONS_PER_STEP = 4;
+const SCORE_VALUES = [1, 2, 3, 4, 5];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -44,7 +46,7 @@ export default function QuestionnairePage() {
     async function fetchQuestions() {
       try {
         const response = await fetch("/api/questions");
-        if (!response.ok) throw new Error("Failed to load questions");
+        if (!response.ok) throw new Error("Impossible de charger les questions.");
         const data: { questions?: Question[] } = await response.json();
         const loadedQuestions = (data.questions ?? [])
           .map((question) => ({
@@ -104,12 +106,14 @@ export default function QuestionnairePage() {
             }
           }
         } catch {
-          setError("Could not restore your saved draft.");
+          setError("Impossible de récupérer votre brouillon enregistré.");
         }
 
         setDraftHydrated(true);
       } catch {
-        if (active) setError("Could not load questions. Please try again.");
+        if (active) {
+          setError("Impossible de charger les questions. Veuillez réessayer.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -139,7 +143,7 @@ export default function QuestionnairePage() {
         JSON.stringify(draft),
       );
     } catch (storageError) {
-      console.error("Could not save your questionnaire draft.", storageError);
+      console.error("Impossible d’enregistrer le brouillon du test.", storageError);
     }
   }, [answers, currentStep, draftHydrated, draftRevision, privacyAccepted]);
 
@@ -157,7 +161,7 @@ export default function QuestionnairePage() {
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {
-      setError("Could not clear the saved questionnaire draft.");
+      setError("Impossible d’effacer le brouillon enregistré.");
     }
 
     setDraftRevision((revision) => revision + 1);
@@ -174,17 +178,21 @@ export default function QuestionnairePage() {
       });
       const data: { error?: string; responseId?: string } = await response.json();
       if (!response.ok || !data.responseId) {
-        throw new Error(data.error || "Failed to submit");
+        throw new Error(data.error || "Impossible d'enregistrer vos réponses.");
       }
 
       try {
         localStorage.removeItem(DRAFT_KEY);
       } catch {
-        setError("Your answers were saved, but the local draft could not be cleared.");
+        setError("Vos réponses sont enregistrées, mais le brouillon n’a pas pu être effacé.");
       }
       router.push(`/results/${data.responseId}`);
-    } catch {
-      setError("Could not save your answers. Please try again.");
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error && submitError.message
+          ? submitError.message
+          : "Impossible d'enregistrer vos réponses. Veuillez réessayer.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -204,46 +212,49 @@ export default function QuestionnairePage() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
-        <div className="flex min-h-[300px] items-center justify-center">
-          <p className="text-muted">Loading questions...</p>
-        </div>
-      </main>
+      <PublicShell>
+        <main className="mx-auto flex min-h-[50vh] w-full max-w-6xl items-center justify-center px-5 py-8 sm:px-8 lg:px-10">
+          <p className="text-muted">Chargement des questions...</p>
+        </main>
+      </PublicShell>
     );
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
-      <section className="ui-surface-elevated p-8 sm:p-10 lg:p-12">
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <Link href="/specialties" className="ui-button ui-button-secondary">
-            Browse specialties
+    <PublicShell>
+      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
+      <section className="ui-surface-elevated p-6 sm:p-10 lg:p-12">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <Link
+            href="/specialties"
+            className="ui-button ui-button-secondary min-h-12"
+          >
+            Toutes les spécialités
           </Link>
           <span className="text-sm text-muted">
-            Step {currentStep} of {stepCount}
+            Étape {currentStep} sur {stepCount}
           </span>
         </div>
 
         <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">
-          Residency fit questionnaire
+          Trouver ma spécialité
         </h1>
         <p className="mt-4 max-w-3xl text-base leading-8 text-muted sm:text-lg">
-          Rate each statement from 1 (strongly disagree) to 5 (strongly agree).
-          Your answers shape the match score.
+          Indiquez ce qui compte pour vous de 1 (pas du tout) à 5 (tout à fait).
         </p>
 
-        <section className="mt-8" aria-label="Questionnaire progress">
+        <section className="mt-8" aria-label="Progression du test">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="font-medium">
-              {answeredCount} / {totalCount} questions answered
+              {answeredCount} / {totalCount} réponses
             </span>
             <span className="text-muted">
-              Step {currentStep} of {stepCount}
+              Étape {currentStep} sur {stepCount}
             </span>
           </div>
           <div
             role="progressbar"
-            aria-label="Questions answered"
+            aria-label="Questions répondues"
             aria-valuemin={0}
             aria-valuemax={totalCount}
             aria-valuenow={answeredCount}
@@ -258,7 +269,7 @@ export default function QuestionnairePage() {
           </div>
           <nav
             className="mt-4 flex flex-wrap gap-2"
-            aria-label="Questionnaire steps"
+            aria-label="Étapes du test"
           >
             {Array.from({ length: stepCount }, (_, index) => {
               const step = index + 1;
@@ -268,13 +279,13 @@ export default function QuestionnairePage() {
                   type="button"
                   aria-current={currentStep === step ? "step" : undefined}
                   onClick={() => setCurrentStep(step)}
-                  className={`rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  className={`min-h-12 rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     currentStep === step
                       ? "border-accent bg-accent text-accent-foreground"
                       : "border-border text-muted hover:border-accent hover:text-foreground"
                   }`}
                 >
-                  Step {step}
+                  Étape {step}
                 </button>
               );
             })}
@@ -292,39 +303,29 @@ export default function QuestionnairePage() {
 
         <div className="mt-6 space-y-5">
           {currentQuestions.map((question) => {
-            const min = question.scaleMin ?? 1;
-            const max = question.scaleMax ?? 5;
-            const values = Array.from(
-              { length: Math.max(0, max - min + 1) },
-              (_, index) => min + index,
-            );
-
             return (
               <fieldset key={question.id} className="ui-card p-5">
-                <legend className="mb-1 flex w-full items-start justify-between gap-4 text-sm font-medium">
+                <legend className="mb-1 flex w-full items-start gap-4 text-sm font-medium">
                   <span>
                     {question.questionText}
-                  </span>
-                  <span className="shrink-0 text-xs uppercase text-muted">
-                    {question.category}
                   </span>
                 </legend>
 
                 <div
-                  className="mt-4 flex flex-wrap justify-center gap-2 sm:gap-3"
+                  className="mt-4 grid grid-cols-5 gap-2"
                   role="group"
-                  aria-label={`Score for: ${question.questionText}`}
+                  aria-label={`Votre réponse : ${question.questionText}`}
                 >
-                  {values.map((value) => {
+                  {SCORE_VALUES.map((value) => {
                     const selected = answers[question.id] === value;
                     return (
                       <button
                         key={value}
                         type="button"
-                        aria-label={`Score ${value}`}
+                        aria-label={`Note ${value}`}
                         aria-pressed={selected}
                         onClick={() => handleAnswer(question.id, value)}
-                        className={`flex h-11 min-w-11 items-center justify-center rounded-full border px-3 font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                        className={`flex h-12 min-h-12 w-full min-w-0 items-center justify-center rounded-lg border font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                           selected
                             ? "border-accent bg-accent text-accent-foreground"
                             : "border-border bg-background text-foreground hover:border-accent hover:bg-accent/10"
@@ -337,10 +338,8 @@ export default function QuestionnairePage() {
                 </div>
 
                 <div className="mt-3 flex justify-between gap-4 text-xs text-muted sm:text-sm">
-                  <span>{min} = Pas du tout d&apos;accord</span>
-                  <span className="text-right">
-                    {max} = Tout à fait d&apos;accord
-                  </span>
+                  <span>1 · Pas du tout</span>
+                  <span className="text-right">5 · Tout à fait</span>
                 </div>
               </fieldset>
             );
@@ -357,14 +356,15 @@ export default function QuestionnairePage() {
                 className="mt-1 h-4 w-4 shrink-0 rounded border-border bg-white"
               />
               <span>
-                I have read and understand the{" "}
+                J&apos;ai lu la{" "}
                 <Link
                   href="/privacy"
                   className="font-semibold text-accent underline"
                 >
-                  privacy notice
+                  politique de confidentialité
                 </Link>
-                . My answers will be stored to calculate my results.
+                {" "}et j&apos;accepte l&apos;enregistrement anonyme de mes
+                réponses pour calculer mes résultats.
               </span>
             </label>
           </div>
@@ -375,9 +375,9 @@ export default function QuestionnairePage() {
             type="button"
             onClick={() => setCurrentStep((step) => Math.max(1, step - 1))}
             disabled={currentStep === 1}
-            className="ui-button ui-button-secondary disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-button ui-button-secondary min-h-12 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Previous
+            Précédent
           </button>
           {!isFinalStep ? (
             <button
@@ -385,35 +385,32 @@ export default function QuestionnairePage() {
               onClick={() =>
                 setCurrentStep((step) => Math.min(stepCount, step + 1))
               }
-              className="ui-button ui-button-primary"
+              className="ui-button ui-button-primary min-h-12"
             >
-              Next
+              Suivant
             </button>
           ) : (
             <button
               type="button"
               onClick={handleSubmit}
               disabled={submitting || answeredCount === 0 || !privacyAccepted}
-              className="ui-button ui-button-primary disabled:cursor-not-allowed disabled:opacity-50"
+              className="ui-button ui-button-primary min-h-12 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting
-                ? "Saving..."
-                : answeredCount === 0
-                  ? "Answer at least one question"
-                  : !privacyAccepted
-                    ? "Accept the privacy notice"
-                    : "See my results"}
+                ? "Enregistrement..."
+                : "Voir mes résultats"}
             </button>
           )}
           <button
             type="button"
             onClick={handleClearAnswers}
-            className="ui-button ui-button-secondary"
+            className="ui-button ui-button-secondary min-h-12"
           >
-            Clear answers
+            Effacer mes réponses
           </button>
         </div>
       </section>
-    </main>
+      </main>
+    </PublicShell>
   );
 }

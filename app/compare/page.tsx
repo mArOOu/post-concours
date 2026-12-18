@@ -1,5 +1,5 @@
-import Link from "next/link";
 import CompareClient from "./CompareClient";
+import PublicShell from "@/src/components/layout/PublicShell";
 import {
   ALGERIAN_SPECIALTIES,
   CANONICAL_ATTRIBUTES,
@@ -16,11 +16,11 @@ export default async function ComparePage({
 
   const [specialties, attributeDefinitions] = await Promise.all([
     listSpecialties().catch((error: unknown) => {
-      console.error("Could not load specialties for comparison.", error);
+      console.error("Impossible de charger les spécialités à comparer.", error);
       return [];
     }),
     listAttributeDefinitions().catch((error: unknown) => {
-      console.error("Could not load comparison dimensions.", error);
+      console.error("Impossible de charger les dimensions à comparer.", error);
       return [];
     }),
   ]);
@@ -52,52 +52,42 @@ export default async function ComparePage({
     };
   });
 
-  const canonicalAttributeOrder = new Map<string, number>(
-    CANONICAL_ATTRIBUTES.map((attribute, index) => [attribute.id, index]),
-  );
-  const activeAttributes = attributeDefinitions
-    .filter((attribute) => attribute.active)
-    .sort(
-      (attribute, other) =>
-        (canonicalAttributeOrder.get(attribute.id) ?? Number.MAX_SAFE_INTEGER) -
-        (canonicalAttributeOrder.get(other.id) ?? Number.MAX_SAFE_INTEGER),
-    )
-    .map(({ id, name }) => ({ id, name }));
-  const attributes =
-    activeAttributes.length > 0
-      ? activeAttributes
-      : CANONICAL_ATTRIBUTES.map(({ id, name }) => ({ id, name }));
+  const activeAttributeNames: Record<string, string> = {};
+  for (const attribute of attributeDefinitions) {
+    if (attribute.active) {
+      activeAttributeNames[attribute.id] = attribute.name;
+    }
+  }
+  const attributes = CANONICAL_ATTRIBUTES.map(({ id, name }) => ({
+    id,
+    name: activeAttributeNames[id] ?? name,
+  }));
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
-      <section className="ui-surface-elevated p-8 sm:p-10 lg:p-12">
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <Link href="/specialties" className="ui-button ui-button-secondary">
-            Browse specialties
-          </Link>
-          <Link href="/questionnaire" className="ui-button ui-button-primary">
-            Get my match
-          </Link>
-        </div>
-        <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted">
-          Specialty comparison
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">
-          Compare two specialties side by side.
-        </h1>
-        <p className="mt-4 max-w-3xl text-base leading-8 text-muted sm:text-lg">
-          Comparez les 12 dimensions du profil : équilibre et charge de gardes,
-          stress, urgences, gestes techniques, suivi, contact patient,
-          complexité diagnostique, installation en privé, revenus, débouchés et
-          qualité de formation.
-        </p>
-        <CompareClient
-          specialties={compareSpecialties}
-          attributes={attributes}
-          initialLeftSlug={left}
-          initialRightSlug={right}
-        />
-      </section>
-    </main>
+    <PublicShell>
+      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
+        <section className="ui-surface-elevated p-6 sm:p-10 lg:p-12">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
+            Comparaison
+          </p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+            Comparer deux spécialités
+          </h1>
+          <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
+            Comparez 12 aspects du quotidien : équilibre de vie, gardes,
+            stress, urgences, gestes techniques, contact avec les patients et
+            leurs familles, suivi des patients, complexité des diagnostics,
+            revenus, installation en privé, débouchés et qualité de la
+            formation.
+          </p>
+          <CompareClient
+            specialties={compareSpecialties}
+            attributes={attributes}
+            initialLeftSlug={left}
+            initialRightSlug={right}
+          />
+        </section>
+      </main>
+    </PublicShell>
   );
 }
