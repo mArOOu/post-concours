@@ -1,65 +1,72 @@
 import Link from "next/link";
 import CompareClient from "./CompareClient";
+import {
+  ALGERIAN_SPECIALTIES,
+  CANONICAL_ATTRIBUTES,
+} from "@/src/constants/medmatchData";
+import { listAttributeDefinitions } from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 
-const fallbackSpecialties = [
-  {
-    id: "internal-medicine",
-    slug: "internal-medicine",
-    name: "Internal Medicine",
-    category: "medical",
-    overview: "Broad adult medicine and diagnostic reasoning.",
-    residency: "Broad clinical reasoning, inpatient care, and multiple subspecialty rotations.",
-    pros: ["Diagnostic depth", "Career flexibility", "Continuity of care"],
-    cons: ["High cognitive load", "Long follow-up lists", "Stressful periods"],
-    attributeScores: { lifestyle: 3, stress: 3, procedures: 2, patientContact: 4, intellectual: 5, income: 3 },
-  },
-  {
-    id: "radiology",
-    slug: "radiology",
-    name: "Radiology",
-    category: "diagnostic",
-    overview: "Image-based diagnosis with a strong pattern-recognition focus.",
-    residency: "Image interpretation, anatomy, and efficient diagnostic reporting.",
-    pros: ["Imaging focus", "Diagnostic depth", "Lower patient contact"],
-    cons: ["Screen-heavy work", "Concentration demands", "Can feel isolated"],
-    attributeScores: { lifestyle: 4, stress: 2, procedures: 2, patientContact: 1, intellectual: 5, income: 4 },
-  },
-  {
-    id: "general-surgery",
-    slug: "general-surgery",
-    name: "General Surgery",
-    category: "surgical",
-    overview: "Operative specialty focused on procedures and emergency care.",
-    residency: "Procedurally intense training centered on operative judgment and acute care.",
-    pros: ["High procedural volume", "Hands-on work", "Clear operative identity"],
-    cons: ["Long hours", "High stress", "Physical fatigue"],
-    attributeScores: { lifestyle: 2, stress: 5, procedures: 5, patientContact: 4, intellectual: 4, income: 4 },
-  },
-];
+export default async function ComparePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ left?: string; right?: string }>;
+}) {
+  const { left, right } = await searchParams;
 
-export default async function ComparePage() {
-  let specialties: Awaited<ReturnType<typeof listSpecialties>> = [];
-  try {
-    specialties = await listSpecialties();
-  } catch {
-    specialties = [];
-  }
+  const [specialties, attributeDefinitions] = await Promise.all([
+    listSpecialties().catch((error: unknown) => {
+      console.error("Could not load specialties for comparison.", error);
+      return [];
+    }),
+    listAttributeDefinitions().catch((error: unknown) => {
+      console.error("Could not load comparison dimensions.", error);
+      return [];
+    }),
+  ]);
 
-  const activeSpecialties = specialties.filter((specialty) => specialty.active !== false);
-  const compareSpecialties = (activeSpecialties.length > 1 ? activeSpecialties : fallbackSpecialties).map(
-    (specialty) => ({
+  const activeSpecialties = specialties.filter(
+    (specialty) => specialty.active !== false,
+  );
+  const specialtySource =
+    activeSpecialties.length >= 2 ? activeSpecialties : ALGERIAN_SPECIALTIES;
+  const canonicalBySlug = new Map(
+    ALGERIAN_SPECIALTIES.map((specialty) => [specialty.slug, specialty]),
+  );
+  const compareSpecialties = specialtySource.map((specialty) => {
+    const canonical =
+      canonicalBySlug.get(specialty.slug) ?? canonicalBySlug.get(specialty.id);
+    return {
       id: specialty.id,
       slug: specialty.slug,
       name: specialty.name,
       category: specialty.category,
       overview: specialty.overview,
       residency: specialty.residency,
-      pros: specialty.pros,
-      cons: specialty.cons,
-      attributeScores: specialty.attributeScores,
-    }),
+      pros: specialty.pros ?? [],
+      cons: specialty.cons ?? [],
+      attributeScores: {
+        ...(canonical?.attributeScores ?? {}),
+        ...(specialty.attributeScores ?? {}),
+      },
+    };
+  });
+
+  const canonicalAttributeOrder = new Map<string, number>(
+    CANONICAL_ATTRIBUTES.map((attribute, index) => [attribute.id, index]),
   );
+  const activeAttributes = attributeDefinitions
+    .filter((attribute) => attribute.active)
+    .sort(
+      (attribute, other) =>
+        (canonicalAttributeOrder.get(attribute.id) ?? Number.MAX_SAFE_INTEGER) -
+        (canonicalAttributeOrder.get(other.id) ?? Number.MAX_SAFE_INTEGER),
+    )
+    .map(({ id, name }) => ({ id, name }));
+  const attributes =
+    activeAttributes.length > 0
+      ? activeAttributes
+      : CANONICAL_ATTRIBUTES.map(({ id, name }) => ({ id, name }));
 
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
@@ -79,11 +86,17 @@ export default async function ComparePage() {
           Compare two specialties side by side.
         </h1>
         <p className="mt-4 max-w-3xl text-base leading-8 text-muted sm:text-lg">
-          Compare the dimensions that matter most when choosing a residency:
-          lifestyle, stress, procedures, patient contact, intellectual depth,
-          and income potential.
+          Comparez les 12 dimensions du profil : équilibre et charge de gardes,
+          stress, urgences, gestes techniques, suivi, contact patient,
+          complexité diagnostique, installation en privé, revenus, débouchés et
+          qualité de formation.
         </p>
-        <CompareClient specialties={compareSpecialties} />
+        <CompareClient
+          specialties={compareSpecialties}
+          attributes={attributes}
+          initialLeftSlug={left}
+          initialRightSlug={right}
+        />
       </section>
     </main>
   );

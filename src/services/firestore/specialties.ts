@@ -5,6 +5,7 @@ import {
   getCollection,
   getDocument,
   listCollection,
+  mapSnapshot,
   nowTimestamp,
 } from "./shared";
 
@@ -62,6 +63,19 @@ export async function getSpecialty(
     specialtiesCollection as unknown as import("firebase-admin/firestore").CollectionReference<DocumentData>,
     id,
   );
+}
+
+export async function getSpecialtyBySlug(
+  slug: string,
+): Promise<SpecialtyRecord | null> {
+  const byId = await getSpecialty(slug);
+  if (byId) return byId;
+
+  const snapshot = await specialtiesCollection
+    .where("slug", "==", slug)
+    .limit(1)
+    .get();
+  return snapshot.empty ? null : mapSnapshot<SpecialtyRecord>(snapshot.docs[0]);
 }
 
 export async function createSpecialty(

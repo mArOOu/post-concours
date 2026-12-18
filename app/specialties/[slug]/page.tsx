@@ -1,6 +1,32 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getSpecialty } from "@/src/services/firestore/specialties";
+import { ALGERIAN_SPECIALTIES, CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
+import { listFaqs } from "@/src/services/firestore/faq";
+import { listInterviews } from "@/src/services/firestore/interviews";
+import { listAttributeDefinitions } from "@/src/services/firestore/settings";
+import {
+  getSpecialtyBySlug,
+  type SpecialtyRecord,
+} from "@/src/services/firestore/specialties";
+
+export const revalidate = 60;
+
+function getDisplayText(value: unknown): string | null {
+  if (typeof value === "string") {
+    const text = value.trim();
+    return text.length > 0 ? text : null;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    const values = value
+      .map(getDisplayText)
+      .filter((text): text is string => text !== null);
+    return values.length > 0 ? values.join(", ") : null;
+  }
+  return null;
+}
 
 export default async function SpecialtyDetailPage({
   params,
@@ -8,17 +34,77 @@ export default async function SpecialtyDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  let specialty: SpecialtyRecord | (typeof ALGERIAN_SPECIALTIES)[number] | null =
+    null;
 
-  // Map slug to specialty ID (slug == id in seed data)
-  const specialty = await getSpecialty(slug);
+  try {
+    specialty = await getSpecialtyBySlug(slug);
+  } catch (error) {
+    console.error(`Could not load specialty "${slug}" from Firestore.`, error);
+  }
+
+  if (!specialty) {
+    specialty =
+      ALGERIAN_SPECIALTIES.find((item) => item.slug === slug) ?? null;
+  }
   if (!specialty || specialty.active === false) {
     notFound();
   }
 
+  const [attributeDefinitions, interviews, faqs] = await Promise.all([
+    listAttributeDefinitions().catch((error: unknown) => {
+      console.error("Could not load attribute definitions.", error);
+      return [];
+    }),
+    listInterviews().catch((error: unknown) => {
+      console.error("Could not load resident interviews.", error);
+      return [];
+    }),
+    listFaqs().catch((error: unknown) => {
+      console.error("Could not load FAQs.", error);
+      return [];
+    }),
+  ]);
+
+  const canonical = ALGERIAN_SPECIALTIES.find((item) => item.slug === slug);
+  const attributeScores = {
+    ...(canonical?.attributeScores ?? {}),
+    ...(specialty.attributeScores ?? {}),
+  };
+  const scoreSource =
+    "source" in specialty && specialty.source === "resident-survey"
+      ? "Resident survey"
+      : "Baseline estimate";
+  const residentInterviewIds =
+    "residentInterviewIds" in specialty
+      ? specialty.residentInterviewIds ?? []
+      : [];
+  const faqIds = "faqIds" in specialty ? specialty.faqIds ?? [] : [];
+
+  const approvedInterviews = interviews.filter((interview) => {
+    const interviewSpecialtyId = interview.residentInfo?.specialtyId;
+    return (
+      interview.approvalStatus === "approved" &&
+      (interviewSpecialtyId === specialty.id ||
+        interviewSpecialtyId === specialty.slug ||
+        residentInterviewIds.includes(interview.id))
+    );
+  });
+
+  const relatedFaqs = faqs.filter((faq) => {
+    const category = faq.category?.toLowerCase();
+    return (
+      faq.active !== false &&
+      (faqIds.includes(faq.id) ||
+        category === specialty.slug.toLowerCase() ||
+        category === specialty.category.toLowerCase())
+    );
+  });
+
   return (
     <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
       <section className="ui-surface-elevated p-8 sm:p-10 lg:p-12">
-        <div className="mb-6 flex items-center justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <Link href="/specialties" className="ui-button ui-button-secondary">
             Back to specialties
           </Link>
@@ -40,21 +126,21 @@ export default async function SpecialtyDetailPage({
         <div className="mt-8 grid gap-6 sm:grid-cols-2">
           <section>
             <h2 className="text-lg font-semibold">Overview</h2>
-            <p className="mt-2 text-muted leading-relaxed">
+            <p className="mt-2 leading-relaxed text-muted">
               {specialty.overview}
             </p>
           </section>
 
           <section>
             <h2 className="text-lg font-semibold">Typical day</h2>
-            <p className="mt-2 text-muted leading-relaxed">
+            <p className="mt-2 leading-relaxed text-muted">
               {specialty.typicalDay}
             </p>
           </section>
 
           <section>
             <h2 className="text-lg font-semibold">Residency training</h2>
-            <p className="mt-2 text-muted leading-relaxed">
+            <p className="mt-2 leading-relaxed text-muted">
               {specialty.residency}
             </p>
           </section>
@@ -62,9 +148,9 @@ export default async function SpecialtyDetailPage({
           <section>
             <h2 className="text-lg font-semibold">Keywords</h2>
             <div className="mt-2 flex flex-wrap gap-2">
-              {(specialty.keywords || []).map((kw) => (
-                <span key={kw} className="ui-chip">
-                  {kw}
+              {(specialty.keywords ?? []).map((keyword) => (
+                <span key={keyword} className="ui-chip">
+                  {keyword}
                 </span>
               ))}
             </div>
@@ -84,15 +170,18 @@ export default async function SpecialtyDetailPage({
           </section>
         )}
 
-        {specialty.pros && specialty.pros.length > 0 && (
+        {((specialty.pros?.length ?? 0) > 0 || (specialty.cons?.length ?? 0) > 0) && (
           <section className="mt-8 grid gap-4 sm:grid-cols-2">
             <section>
               <h2 className="text-lg font-semibold text-emerald-700">Pros</h2>
               <ul className="mt-2 space-y-1">
-                {specialty.pros.map((p) => (
-                  <li key={p} className="flex items-start gap-2 text-sm text-muted">
+                {(specialty.pros ?? []).map((pro) => (
+                  <li
+                    key={pro}
+                    className="flex items-start gap-2 text-sm text-muted"
+                  >
                     <span className="mt-0.5 text-emerald-600">+</span>
-                    {p}
+                    {pro}
                   </li>
                 ))}
               </ul>
@@ -100,10 +189,13 @@ export default async function SpecialtyDetailPage({
             <section>
               <h2 className="text-lg font-semibold text-red-700">Cons</h2>
               <ul className="mt-2 space-y-1">
-                {specialty.cons.map((c) => (
-                  <li key={c} className="flex items-start gap-2 text-sm text-muted">
+                {(specialty.cons ?? []).map((con) => (
+                  <li
+                    key={con}
+                    className="flex items-start gap-2 text-sm text-muted"
+                  >
                     <span className="mt-0.5 text-red-500">-</span>
-                    {c}
+                    {con}
                   </li>
                 ))}
               </ul>
@@ -111,8 +203,177 @@ export default async function SpecialtyDetailPage({
           </section>
         )}
 
-        <div className="mt-10 flex gap-3">
-          <Link href="/compare" className="ui-button ui-button-secondary">
+        <section className="mt-10">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-semibold">
+                Profil de la spécialité
+              </h2>
+              <p className="mt-2 text-sm text-muted">
+                Repères indicatifs sur une échelle de 1 à 5.
+              </p>
+            </div>
+            <span className="ui-chip">{scoreSource}</span>
+          </div>
+
+          <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
+            {CANONICAL_ATTRIBUTES.map((attribute) => {
+              const score = attributeScores[attribute.id];
+              const hasScore =
+                typeof score === "number" && Number.isFinite(score);
+              const displayScore = hasScore
+                ? Math.max(1, Math.min(5, score))
+                : null;
+              const label =
+                attributeDefinitions.find(
+                  (definition) => definition.id === attribute.id,
+                )?.name ?? attribute.name;
+              const width = displayScore
+                ? `${(displayScore / 5) * 100}%`
+                : "0%";
+
+              return (
+                <div key={attribute.id}>
+                  <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                    <span className="font-medium">{label}</span>
+                    <span className="shrink-0 text-muted">
+                      {displayScore === null
+                        ? "— / 5"
+                        : `${Number.isInteger(displayScore) ? displayScore : displayScore.toFixed(1)} / 5`}
+                    </span>
+                  </div>
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-accent/15"
+                    role="progressbar"
+                    aria-label={label}
+                    aria-valuemin={1}
+                    aria-valuemax={5}
+                    aria-valuenow={displayScore ?? undefined}
+                  >
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="mt-12">
+          <h2 className="text-2xl font-semibold">
+            Témoignages de résidents, assistants et spécialistes
+          </h2>
+          {approvedInterviews.length === 0 ? (
+            <p className="ui-card mt-4 p-5 text-sm leading-relaxed text-muted">
+              Les témoignages de professionnels pour cette spécialité sont
+              actuellement en cours de collecte.
+            </p>
+          ) : (
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {approvedInterviews.map((interview) => {
+                const info = interview.residentInfo;
+                const residentYear = info?.year
+                  ? /^r/i.test(info.year)
+                    ? info.year
+                    : `R${info.year}`
+                  : null;
+                const roleLabel =
+                  info?.role === "resident"
+                    ? residentYear ?? "Résident"
+                    : info?.role === "assistant"
+                      ? info.year
+                        ? `Assistant · ${info.year}`
+                        : "Assistant"
+                      : info?.role === "specialist"
+                        ? info.year
+                          ? `Spécialiste · ${info.year}`
+                          : "Spécialiste"
+                        : info?.year
+                          ? `Professionnel · ${info.year}`
+                          : "Professionnel de santé";
+                const metadata = [roleLabel, info?.wilaya]
+                  .filter((part): part is string => Boolean(part))
+                  .join(" · ");
+                const answers = interview.subjectiveAnswers ?? {};
+                const rating = getDisplayText(answers.overallRating);
+                const details = [
+                  { key: "typicalDay", label: "Journée type" },
+                  { key: "pros", label: "Points forts" },
+                  { key: "cons", label: "Points faibles" },
+                  { key: "advice", label: "Conseil" },
+                ]
+                  .map((item) => ({
+                    ...item,
+                    text: getDisplayText(answers[item.key]),
+                  }))
+                  .filter(
+                    (item): item is typeof item & { text: string } =>
+                      item.text !== null,
+                  );
+
+                return (
+                  <article key={interview.id} className="ui-card p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold">{metadata}</p>
+                        {info?.residentName && (
+                          <p className="mt-1 text-sm text-muted">
+                            {info.residentName}
+                          </p>
+                        )}
+                      </div>
+                      {rating && (
+                        <span className="ui-chip">{rating} / 5</span>
+                      )}
+                    </div>
+                    {details.length > 0 && (
+                      <dl className="mt-4 space-y-3">
+                        {details.map((detail) => (
+                          <div key={detail.key}>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                              {detail.label}
+                            </dt>
+                            <dd className="mt-1 text-sm leading-relaxed">
+                              {detail.text}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {relatedFaqs.length > 0 && (
+          <section className="mt-12">
+            <h2 className="text-2xl font-semibold">
+              Questions fréquentes
+            </h2>
+            <div className="mt-4 space-y-3">
+              {relatedFaqs.map((faq) => (
+                <details key={faq.id} className="ui-card p-5">
+                  <summary className="cursor-pointer font-semibold">
+                    {faq.question}
+                  </summary>
+                  <p className="mt-3 text-sm leading-relaxed text-muted">
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Link
+            href={`/compare?left=${specialty.slug}`}
+            className="ui-button ui-button-secondary"
+          >
             Compare with another
           </Link>
           <Link href="/questionnaire" className="ui-button ui-button-primary">
