@@ -86,3 +86,106 @@ Paste this entire block into Copilot after Prompt 1 is done:
 >   - Filter `specialties.filter((s) => s.active !== false)` before passing to `computeScoresWithQuestions`.
 >   - In `app/api/results/[responseId]/route.ts` (currently line 33 omits `attributeScores`!), pass `attributeScores: s.attributeScores` in the mapped specialty objects just like `app/results/[responseId]/page.tsx` does.
 > - Run `npm run lint` and `npx tsc --noEmit` and confirm zero errors.
+
+
+---
+
+# Sprint 2 — Public UX, Specialties Explorer, Compare & Results
+
+Run **Prompts 3, 4, and 5** in order. After each prompt, verify `npm run lint` and `npx tsc --noEmit` (and push your commit).
+
+---
+
+## Prompt 3 — Sprint 2A: Upgrade `/questionnaire` UX (`app/questionnaire/page.tsx`)
+
+Paste this entire block into Copilot:
+
+> Upgrade `app/questionnaire/page.tsx` from a single-page wall of `<input type="range">` sliders into an accessible, stepped Likert questionnaire with draft persistence. Keep `POST /api/responses` (`{ answers, privacyAccepted }`) and `GET /api/questions` contracts unchanged.
+>
+> **Requirements for `app/questionnaire/page.tsx`:**
+> 1. **Deterministic ordering:** Sort loaded questions by `id` (`q.id.localeCompare(other.id, undefined, { numeric: true })`) so `q001`..`q012` always render in stable order.
+> 2. **Discrete Likert buttons (fix the `1` slider bug):**
+>    - Replace `<input type="range">` with discrete clickable score buttons from `q.scaleMin` to `q.scaleMax` (default `1` to `5`).
+>    - Display clear scale anchors beneath/around the buttons (`1 = Pas du tout d'accord` on the left, `5 = Tout à fait d'accord` on the right).
+>    - Each button must be a `<button type="button">` with `aria-pressed={answers[q.id] === value}`, clear selected styling (e.g. `bg-accent text-white` or matching theme tokens), and keyboard focus ring.
+> 3. **Stepped pagination & progress bar:**
+>    - Group questions into pages/steps of **4 questions per step** (or group by category if preferred, max 4 per step) so 12 questions take 3 clean steps.
+>    - Render a top progress bar showing `answeredCount / totalCount` questions answered and current step (`Step X of Y`), plus clickable step pills so users can jump between steps.
+>    - Add **Previous** and **Next** step buttons; show the privacy checkbox (`privacyAccepted`) and **See my results** submit button on the final step (while keeping "Clear answers" accessible).
+> 4. **`localStorage` draft persistence:**
+>    - Store `{ answers, privacyAccepted, currentStep }` under key `"medmatch_questionnaire_draft_v1"` in `localStorage` whenever state changes (after initial hydration).
+>    - Restore any saved draft on mount (filtering out any question IDs no longer in the loaded questions list, and clamping `currentStep`).
+>    - Clear `"medmatch_questionnaire_draft_v1"` from `localStorage` on successful submit before `router.push(\`/results/\${data.responseId}\`)` and when clicking "Clear answers".
+> 5. **Verification:**
+>    - Run `npm run lint` and `npx tsc --noEmit` and fix any errors.
+
+---
+
+## Prompt 4 — Sprint 2B: Upgrade `/specialties` Explorer & `/specialties/[slug]` Detail Page
+
+Paste this entire block into Copilot after Prompt 3 is done:
+
+> Upgrade `/specialties` and `/specialties/[slug]` to use our canonical 42 Algerian specialties, working search/category filters, 12-dimension profile bars, and approved resident/assistant/specialist insights + FAQs.
+>
+> **1. Add `getSpecialtyBySlug` to `src/services/firestore/specialties.ts`:**
+> - Export `async function getSpecialtyBySlug(slug: string): Promise<SpecialtyRecord | null>`:
+>   - First check `const byId = await getSpecialty(slug); if (byId) return byId;`
+>   - Otherwise query `specialtiesCollection.where("slug", "==", slug).limit(1).get()` and map the first doc via `mapSnapshot<SpecialtyRecord>(snapshot.docs[0])` if non-empty, else `null`.
+>
+> **2. Upgrade `/specialties` Explorer (`app/specialties/page.tsx` + `app/specialties/SpecialtiesExplorerClient.tsx`):**
+> - Create `"use client"` component `app/specialties/SpecialtiesExplorerClient.tsx` receiving `{ specialties }` (each with `id`, `slug`, `name`, `category`, `shortSummary`, `keywords`, `attributeScores`, `source`).
+> - Add a live search `<input>` filtering case-insensitively across `name`, `shortSummary`, and `keywords`.
+> - Make category chips clickable filter buttons: `"all"` (`Toutes`), `"medical"` (`Médicales`), `"surgical"` (`Chirurgicales`), `"diagnostic"` (`Diagnostiques`), `"other"` (`Autres / Santé publique`), showing counts and active state.
+> - Show the filtered count (e.g. `42 spécialités`) and a clean empty state with a "Reset filters" button if no match.
+> - In `app/specialties/page.tsx`:
+>   - Replace the outdated 8-item English fallback array with `ALGERIAN_SPECIALTIES` imported from `src/constants/medmatchData.ts`.
+>   - Sort specialties alphabetically by `name` (French locale `'fr'`).
+>
+> **3. Upgrade `/specialties/[slug]` (`app/specialties/[slug]/page.tsx`):**
+> - Use `getSpecialtyBySlug(slug)` (and fall back to `ALGERIAN_SPECIALTIES.find((s) => s.slug === slug)` only if Firestore is unreachable/empty, calling `notFound()` if neither exists or `active === false`).
+> - Fetch `listAttributeDefinitions()`, `listInterviews()`, and `listFaqs()` in parallel via `Promise.all` (handling empty/missing safely).
+> - **12-dimension profile section:**
+>   - Order dimensions using `CANONICAL_ATTRIBUTES` from `src/constants/medmatchData.ts` (preferring names from `listAttributeDefinitions()`).
+>   - Merge canonical baseline scores with `specialty.attributeScores` (`{ ...(canonical?.attributeScores ?? {}), ...(specialty.attributeScores ?? {}) }`).
+>   - Render clean 1–5 horizontal score bars with numeric score (`X / 5`) and a subtle badge indicating whether scores come from `resident-survey` vs `baseline-estimate`.
+> - **Link Compare button:** Change `href="/compare"` to `href={\`/compare?left=\${specialty.slug}\`}`.
+> - **Approved Resident / Assistant / Specialist Insights section:**
+>   - Filter `listInterviews()` for `interview.approvalStatus === "approved" && (interview.residentInfo?.specialtyId === specialty.id || interview.residentInfo?.specialtyId === specialty.slug || specialty.residentInterviewIds?.includes(interview.id))`.
+>   - Render each approved testimonial card showing role/year/wilaya (e.g. `R3 · 16 - Alger` or `Spécialiste · 31 - Oran`, plus `residentInfo.residentName` only if present), `overallRating` (`X / 5`), and non-empty `subjectiveAnswers` (`typicalDay`, `pros`, `cons`, `advice`).
+>   - If 0 approved interviews exist yet, display a brief, honest note saying resident reviews for this specialty are currently being collected.
+> - **Related FAQs section:**
+>   - Filter `listFaqs()` for `faq.active !== false && (specialty.faqIds?.includes(faq.id) || faq.category.toLowerCase() === specialty.slug.toLowerCase() || faq.category.toLowerCase() === specialty.category.toLowerCase())`.
+>   - Render the FAQ section only when at least 1 matching active FAQ exists.
+>
+> **4. Verification:**
+> - Run `npm run lint` and `npx tsc --noEmit` and fix any errors.
+
+---
+
+## Prompt 5 — Sprint 2C: Upgrade `/compare` & `/results/[responseId]`
+
+Paste this entire block into Copilot after Prompt 4 is done:
+
+> Upgrade `/compare` to support URL query params and all 12 dynamic dimensions, and upgrade `/results/[responseId]` with readable attribute labels, trade-off explanations, "Compare top 2", and a copy/share link button.
+>
+> **1. Upgrade `/compare` (`app/compare/page.tsx` & `app/compare/CompareClient.tsx`):**
+> - In `app/compare/page.tsx`:
+>   - Accept `{ searchParams }: { searchParams: Promise<{ left?: string; right?: string }> }` and `await searchParams`.
+>   - Replace the old 3-item English `fallbackSpecialties` with `ALGERIAN_SPECIALTIES` from `src/constants/medmatchData.ts`.
+>   - Fetch `listSpecialties()` and `listAttributeDefinitions()` in parallel; filter active attributes and order them by `CANONICAL_ATTRIBUTES` index (falling back to `CANONICAL_ATTRIBUTES` if empty).
+>   - Update the intro paragraph so it references the dynamic 12 dimensions (including gardes, urgences, installation en privé, débouchés) instead of only the old 6.
+>   - Pass `specialties`, `attributes` (`{ id: string; name: string }[]`), `initialLeftSlug={left}`, and `initialRightSlug={right}` to `<CompareClient />`.
+> - In `app/compare/CompareClient.tsx`:
+>   - Remove the hardcoded 6-item `attributes` array and render all dimensions from the `attributes` prop (with `CANONICAL_ATTRIBUTES` fallback).
+>   - Initialize `leftId` and `rightId` by matching `initialLeftSlug` / `initialRightSlug` against `specialty.slug` or `specialty.id`, ensuring `rightId !== leftId` when at least 2 specialties exist.
+>   - Add a **Swap (`⇄`)** button between the two selectors and sync URL query params (`?left=${left.slug}&right=${right.slug}`) via `useRouter().replace(..., { scroll: false })` when selections change.
+>
+> **2. Upgrade `/results/[responseId]` (`app/results/[responseId]/page.tsx` + `app/results/[responseId]/CopyResultsLinkButton.tsx`):**
+> - Create `"use client"` component `app/results/[responseId]/CopyResultsLinkButton.tsx` that copies `window.location.href` to clipboard (`navigator.clipboard.writeText`) and shows `"Link copied!"` feedback for 2 seconds.
+> - In `app/results/[responseId]/page.tsx`:
+>   - Fetch `listAttributeDefinitions()` alongside `questions`, `scoringModel`, and `specialties` to build an `attributeLabelMap` (`Record<string, string>` seeded from `CANONICAL_ATTRIBUTES` and overridden by active Firestore `attributeDefinitions`).
+>   - Show `<CopyResultsLinkButton />` in the top action bar and a **"Compare top 2"** link (`href={\`/compare?left=\${results[0].specialtySlug}&right=\${results[1].specialtySlug}\`}`) whenever `results.length >= 2`.
+>   - For each result card, display human-readable dimension names (`attributeLabelMap[attr.attribute] ?? attr.attribute`), a visual alignment indicator (strength when `Math.abs(attr.preference - attr.score) <= 1`, trade-off note when difference `>= 2`), and a direct `"Compare"` link (`/compare?left=${result.specialtySlug}`).
+>
+> **3. Verification:**
+> - Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` and fix any errors.
