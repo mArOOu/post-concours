@@ -11,8 +11,11 @@ export type ResidentInterviewRecord = {
   updatedAt?: Date;
 };
 
+export type ResidentRole = "resident" | "assistant" | "specialist";
+
 export type ResidentInfo = {
   specialtyId: string;
+  role?: ResidentRole;
   residentName?: string;
   hospital?: string;
   wilaya?: string;

@@ -143,6 +143,17 @@ export async function getScoringModel(
   );
 }
 
+export async function getActiveScoringModel(): Promise<ScoringModelRecord | null> {
+  const scoringModels = await listScoringModels();
+  const activeBaseline = scoringModels.find(
+    (model) => model.active === true && model.id === "baseline-v1",
+  );
+  const activeModel =
+    activeBaseline ?? scoringModels.find((model) => model.active === true);
+
+  return activeModel ?? getScoringModel("baseline-v1");
+}
+
 export async function createScoringModel(
   input: CreateScoringModelInput,
 ): Promise<ScoringModelRecord> {

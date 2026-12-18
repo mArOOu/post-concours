@@ -1,8 +1,9 @@
 import { listResponses } from "@/src/services/firestore/responses";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 import { listQuestions } from "@/src/services/firestore/questions";
-import { getScoringModel } from "@/src/services/firestore/settings";
+import { getActiveScoringModel } from "@/src/services/firestore/settings";
 import { computeScoresWithQuestions } from "@/src/services/firestore/scoring";
+import { requireAdminPageSession } from "@/lib/auth/session";
 
 function formatDate(iso: string) {
   if (!iso) return "—";
@@ -21,12 +22,16 @@ function timestampToIso(value: unknown): string {
 }
 
 export default async function AdminAnalyticsPage() {
+  await requireAdminPageSession();
+
   const [responses, specialties, questions, scoringModel] = await Promise.all([
     listResponses(),
     listSpecialties(),
     listQuestions(),
-    getScoringModel("baseline-v1"),
+    getActiveScoringModel(),
   ]);
+
+  const activeSpecialties = specialties.filter((s) => s.active !== false);
 
   const recentResponses = responses
     .map((r) => ({
@@ -52,12 +57,17 @@ export default async function AdminAnalyticsPage() {
   const dailyCounts = Object.entries(counts).map(([date, count]) => ({ date, count }));
 
   const matchCounts: Record<string, number> = {};
-  if (scoringModel && specialties.length > 0) {
+  if (scoringModel && activeSpecialties.length > 0) {
     for (const r of responses) {
       const results = computeScoresWithQuestions(
         r.answers,
         scoringModel,
-        specialties.map((s) => ({ id: s.id, name: s.name, slug: s.slug, attributeScores: s.attributeScores })),
+        activeSpecialties.map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          attributeScores: s.attributeScores,
+        })),
         questions,
       );
       if (results.length > 0) {

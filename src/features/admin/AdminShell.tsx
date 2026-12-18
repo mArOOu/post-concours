@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { onAuthStateChanged, type User } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { signOut } from "firebase/auth";
 import { firebaseClientAuth } from "@/lib/firebase/client";
 
 const navigation = [
@@ -18,42 +18,54 @@ const navigation = [
   { label: "Analytics", href: "/admin/analytics" },
 ];
 
-export default function AdminShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+export default function AdminShell({
+  children,
+  adminEmail,
+}: {
+  children: ReactNode;
+  adminEmail?: string | null;
+}) {
   const router = useRouter();
-  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(firebaseClientAuth, async (currentUser) => {
-      setUser(currentUser);
-    });
+  async function handleSignOut() {
+    setSignOutError(null);
+    let response: Response | undefined;
+    let requestFailed = false;
+    let requestError: unknown;
 
-    return unsubscribe;
-  }, []);
+    try {
+      response = await fetch("/api/auth/session", { method: "DELETE" });
+    } catch (error) {
+      requestFailed = true;
+      requestError = error;
+    }
 
-  useEffect(() => {
-    if (pathname === "/admin/login") {
-      if (user) {
-        router.replace("/admin");
-      }
+    try {
+      await signOut(firebaseClientAuth);
+    } catch (error) {
+      setSignOutError(
+        error instanceof Error ? error.message : "Unable to sign out.",
+      );
       return;
     }
 
-    if (user === null) {
-      router.replace("/admin/login");
+    if (requestFailed) {
+      setSignOutError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to end the admin session.",
+      );
+      return;
     }
-  }, [pathname, router, user]);
 
-  if (pathname === "/admin/login") {
-    return <>{children}</>;
-  }
+    if (!response?.ok) {
+      setSignOutError("Unable to end the admin session.");
+      return;
+    }
 
-  if (user === undefined) {
-    return null;
-  }
-
-  if (user === null) {
-    return null;
+    router.replace("/admin/login");
+    router.refresh();
   }
 
   return (
@@ -88,10 +100,28 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
         <div className="flex min-w-0 flex-col">
           <header className="border-b border-border px-6 py-5 sm:px-8 lg:px-10">
-            <p className="text-sm text-muted">
-              Firestore-backed admin shell with a service-first repository
-              pattern.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted">
+                Firestore-backed admin shell with a service-first repository
+                pattern.
+              </p>
+              <div className="flex items-center gap-3">
+                {adminEmail ? (
+                  <span className="text-sm text-muted">{adminEmail}</span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="ui-button ui-button-secondary">
+                  Sign out
+                </button>
+              </div>
+            </div>
+            {signOutError ? (
+              <p role="alert" className="mt-2 text-sm text-red-600">
+                {signOutError}
+              </p>
+            ) : null}
           </header>
 
           <main className="flex-1 px-6 py-6 sm:px-8 lg:px-10 lg:py-8">

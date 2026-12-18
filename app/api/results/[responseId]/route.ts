@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getResponse } from "@/src/services/firestore/responses";
 import { computeScoresWithQuestions } from "@/src/services/firestore/scoring";
 import { listQuestions } from "@/src/services/firestore/questions";
-import { getScoringModel } from "@/src/services/firestore/settings";
+import { getActiveScoringModel } from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 
 export async function GET(
@@ -19,7 +19,7 @@ export async function GET(
 
     const [questions, scoringModel, specialties] = await Promise.all([
       listQuestions(),
-      getScoringModel("baseline-v1"),
+      getActiveScoringModel(),
       listSpecialties(),
     ]);
 
@@ -30,7 +30,14 @@ export async function GET(
     const results = computeScoresWithQuestions(
       response.answers,
       scoringModel,
-      specialties.map((s) => ({ id: s.id, name: s.name, slug: s.slug })),
+      specialties
+        .filter((s) => s.active !== false)
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug,
+          attributeScores: s.attributeScores,
+        })),
       questions,
     );
 

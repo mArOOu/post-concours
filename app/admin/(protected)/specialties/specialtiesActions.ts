@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireAdminSession } from "@/lib/auth/session";
 import {
   createSpecialty as _createSpecialty,
   updateSpecialty as _updateSpecialty,
@@ -11,22 +12,26 @@ import {
 } from "@/src/services/firestore/specialties";
 
 export async function getSpecialtyAction(id: string) {
+  await requireAdminSession();
   return _getSpecialty(id);
 }
 
 export async function createSpecialtyAction(data: CreateSpecialtyInput) {
+  await requireAdminSession();
   const result = await _createSpecialty(data);
   revalidatePath("/admin/specialties");
   return result;
 }
 
 export async function updateSpecialtyAction(id: string, data: UpdateSpecialtyInput) {
+  await requireAdminSession();
   const result = await _updateSpecialty(id, data);
   revalidatePath("/admin/specialties");
   return result;
 }
 
 export async function deleteSpecialtyAction(id: string) {
+  await requireAdminSession();
   await _deleteSpecialty(id);
   revalidatePath("/admin/specialties");
 }

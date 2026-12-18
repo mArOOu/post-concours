@@ -1,304 +1,181 @@
+import { getFirebaseAdminDb } from "@/lib/firebase/admin";
+import {
+  ALGERIAN_SPECIALTIES,
+  BASELINE_SCORING_WEIGHTS,
+  CANONICAL_ATTRIBUTES,
+  STARTER_QUESTIONS,
+} from "@/src/constants/medmatchData";
+import {
+  createQuestion,
+  getQuestion,
+  updateQuestion,
+} from "@/src/services/firestore/questions";
 import {
   createAttributeDefinition,
   createScoringModel,
   getAttributeDefinition,
   getScoringModel,
+  updateAttributeDefinition,
+  updateScoringModel,
 } from "@/src/services/firestore/settings";
-import {
-  createQuestion,
-  getQuestion,
-} from "@/src/services/firestore/questions";
 import {
   createSpecialty,
   getSpecialty,
+  updateSpecialty,
 } from "@/src/services/firestore/specialties";
 
-async function ensureValue<T>(
-  getter: Promise<T | null>,
-  creator: () => Promise<T>,
-) {
-  const existing = await getter;
-  if (existing) {
-    return existing;
+async function cleanupLegacyAndPlaceholderDocs() {
+  const db = getFirebaseAdminDb();
+
+  // Remove empty `{}` placeholder docs from setup (never touch `admins` or `responses`)
+  const collectionsToCheck = [
+    "attributeDefinitions",
+    "questions",
+    "residentInterviews",
+    "specialtyProfiles",
+    "specialties",
+  ];
+
+  let deletedEmptyCount = 0;
+  for (const colName of collectionsToCheck) {
+    const snap = await db.collection(colName).get();
+    for (const doc of snap.docs) {
+      if (Object.keys(doc.data()).length === 0) {
+        await doc.ref.delete();
+        deletedEmptyCount += 1;
+      }
+    }
   }
 
-  return creator();
+  const legacySpecialties = [
+    "test",
+    "internal-medicine",
+    "radiology",
+    "general-surgery",
+  ];
+  for (const id of legacySpecialties) {
+    const ref = db.collection("specialties").doc(id);
+    const snap = await ref.get();
+    if (snap.exists) {
+      await ref.delete();
+    }
+  }
+
+  const legacyAttributes = ["work-hours", "imaging"];
+  for (const id of legacyAttributes) {
+    const ref = db.collection("attributeDefinitions").doc(id);
+    const snap = await ref.get();
+    if (snap.exists) {
+      await ref.delete();
+    }
+  }
+
+  console.log(`Cleanup complete (removed ${deletedEmptyCount} empty placeholder docs and legacy demo records).`);
 }
 
 async function main() {
-  const specialties = [
-    {
-      id: "internal-medicine",
-      slug: "internal-medicine",
-      name: "Internal Medicine",
-      category: "medical",
-      overview:
-        "Broad adult medicine focused on diagnosis, longitudinal care, and complex decision-making.",
-      typicalDay:
-        "A typical day mixes outpatient follow-up, ward rounds, consultations, and diagnostic workups.",
-      residency:
-        "Residency emphasizes broad clinical reasoning, inpatient care, and exposure to multiple subspecialties.",
-      pros: [
-        "Strong diagnostic depth",
-        "Wide career flexibility",
-        "High continuity of care",
-      ],
-      cons: [
-        "Heavy cognitive load",
-        "Long follow-up lists",
-        "Can be stressful",
-      ],
-      commonDiseases: [
-        "Diabetes",
-        "Hypertension",
-        "Heart failure",
-        "Pneumonia",
-        "Kidney disease",
-      ],
-      faqIds: [],
-      residentInterviewIds: [],
-      active: true,
-      shortSummary: "Broad adult medicine and diagnostic reasoning.",
-      keywords: ["diagnosis", "follow-up", "medical"],
-      createdBy: "seed",
-      updatedBy: "seed",
-      source: "seed",
-      reviewStatus: "published" as const,
-    },
-    {
-      id: "radiology",
-      slug: "radiology",
-      name: "Radiology",
-      category: "diagnostic",
-      overview:
-        "Image-based specialty focused on interpretation, pattern recognition, and rapid consultation.",
-      typicalDay:
-        "A typical day centers on reading studies, discussing findings, and supporting other services.",
-      residency:
-        "Residency develops image interpretation, anatomy knowledge, and efficient diagnostic reporting.",
-      pros: [
-        "Strong imaging focus",
-        "Lower patient contact",
-        "Good diagnostic depth",
-      ],
-      cons: [
-        "Screen-heavy work",
-        "High concentration demands",
-        "Can be isolated",
-      ],
-      commonDiseases: [
-        "Stroke",
-        "Lung nodules",
-        "Fractures",
-        "Tumors",
-        "Abdominal pathology",
-      ],
-      faqIds: [],
-      residentInterviewIds: [],
-      active: true,
-      shortSummary:
-        "Interpretation-driven specialty with strong imaging demand.",
-      keywords: ["imaging", "diagnosis", "anatomy"],
-      createdBy: "seed",
-      updatedBy: "seed",
-      source: "seed",
-      reviewStatus: "published" as const,
-    },
-    {
-      id: "general-surgery",
-      slug: "general-surgery",
-      name: "General Surgery",
-      category: "surgical",
-      overview:
-        "Operative specialty focused on procedures, emergencies, and hands-on care.",
-      typicalDay:
-        "A typical day includes operating room time, ward rounds, emergency cases, and postoperative follow-up.",
-      residency:
-        "Residency is procedurally intense, physically demanding, and centered on operative judgment.",
-      pros: [
-        "High procedural volume",
-        "Strong hands-on work",
-        "Clear operative identity",
-      ],
-      cons: ["Long hours", "High stress", "Physical fatigue"],
-      commonDiseases: [
-        "Appendicitis",
-        "Bowel obstruction",
-        "Hernias",
-        "Gallbladder disease",
-        "Trauma",
-      ],
-      faqIds: [],
-      residentInterviewIds: [],
-      active: true,
-      shortSummary: "Operative specialty with emergencies and procedures.",
-      keywords: ["surgery", "procedures", "emergency"],
-      createdBy: "seed",
-      updatedBy: "seed",
-      source: "seed",
-      reviewStatus: "published" as const,
-    },
-  ];
+  await cleanupLegacyAndPlaceholderDocs();
 
-  const questions = [
-    {
-      id: "q001",
-      questionText: "I want a strong work-life balance.",
-      category: "Lifestyle",
-      traitIds: ["lifestyle"],
-      weight: 3,
-      reverseScored: false,
-      scaleMin: 1,
-      scaleMax: 5,
-      active: true,
-    },
-    {
-      id: "q002",
-      questionText: "I can tolerate high stress in a specialty.",
-      category: "Stress",
-      traitIds: ["stress"],
-      weight: 3,
-      reverseScored: false,
-      scaleMin: 1,
-      scaleMax: 5,
-      active: true,
-    },
-    {
-      id: "q003",
-      questionText: "I want surgery-heavy work.",
-      category: "Procedures",
-      traitIds: ["procedures"],
-      weight: 3,
-      reverseScored: false,
-      scaleMin: 1,
-      scaleMax: 5,
-      active: true,
-    },
-    {
-      id: "q004",
-      questionText: "I want a specialty that uses imaging heavily.",
-      category: "Knowledge Requirements",
-      traitIds: ["intellectual"],
-      weight: 2,
-      reverseScored: false,
-      scaleMin: 1,
-      scaleMax: 5,
-      active: true,
-    },
-    {
-      id: "q005",
-      questionText:
-        "I want a specialty that requires strong patient communication.",
-      category: "Personality Fit",
-      traitIds: ["patientContact"],
-      weight: 2,
-      reverseScored: false,
-      scaleMin: 1,
-      scaleMax: 5,
-      active: true,
-    },
-  ];
+  // 1. Upsert canonical 12 attribute definitions (1-5 scale)
+  for (const attr of CANONICAL_ATTRIBUTES) {
+    const existing = await getAttributeDefinition(attr.id);
+    const payload = {
+      id: attr.id,
+      name: attr.name,
+      description: attr.description,
+      scaleMin: attr.scaleMin,
+      scaleMax: attr.scaleMax,
+      category: attr.category,
+      active: attr.active,
+    };
 
-  const attributeDefinitions = [
-    {
-      id: "lifestyle",
-      name: "Equilibre vié / Lifestyle",
-      description:
-        "How much the specialty affects day-to-day flexibility, stability, and personal time.",
-      scaleMin: 1,
-      scaleMax: 5,
-      category: "Lifestyle",
-      active: true,
-    },
-    {
-      id: "stress",
-      name: "Niveau de stress / Stress",
-      description:
-        "Overall psychological pressure and urgency in the specialty.",
-      scaleMin: 1,
-      scaleMax: 5,
-      category: "Stress",
-      active: true,
-    },
-    {
-      id: "procedures",
-      name: "Travail manuel / Procedures",
-      description: "Level of hands-on clinical procedures performed routinely.",
-      scaleMin: 1,
-      scaleMax: 5,
-      category: "Procedures",
-      active: true,
-    },
-    {
-      id: "patientContact",
-      name: "Contact patient / Patient Contact",
-      description: "How much direct patient interaction the specialty requires.",
-      scaleMin: 1,
-      scaleMax: 5,
-      category: "Clinical",
-      active: true,
-    },
-    {
-      id: "intellectual",
-      name: "Profondeur intellectuelle / Intellectual",
-      description: "How much deep analytical thinking and complex knowledge the specialty demands.",
-      scaleMin: 1,
-      scaleMax: 5,
-      category: "Intellectual",
-      active: true,
-    },
-    {
-      id: "income",
-      name: "Potentiel de revenu / Income",
-      description: "Overall earning potential of the specialty.",
-      scaleMin: 1,
-      scaleMax: 5,
-      category: "Career",
-      active: true,
-    },
-  ];
-
-  const scoringModels = [
-    {
-      id: "baseline-v1",
-      name: "Baseline Scoring Model",
-      version: "1.0.0",
-      description: "Initial weighted model for residency matching in the MVP.",
-      weights: {
-        lifestyle: 0.2,
-        stress: 0.15,
-        procedures: 0.2,
-        patientContact: 0.15,
-        intellectual: 0.15,
-        income: 0.15,
-      },
-      active: true,
-    },
-  ];
-
-  for (const specialty of specialties) {
-    await ensureValue(getSpecialty(specialty.id), () =>
-      createSpecialty(specialty),
-    );
+    if (existing) {
+      await updateAttributeDefinition(attr.id, payload);
+    } else {
+      await createAttributeDefinition(payload);
+    }
   }
 
-  for (const question of questions) {
-    await ensureValue(getQuestion(question.id), () => createQuestion(question));
+  // 2. Upsert baseline-v1 scoring model with 12-dimension weights
+  const baselineModelPayload = {
+    id: "baseline-v1",
+    name: "Baseline Scoring Model (12D)",
+    version: "2.0.0",
+    description:
+      "Modèle de matching à 12 dimensions (échelle 1–5) aligné sur la réalité algérienne.",
+    weights: BASELINE_SCORING_WEIGHTS,
+    active: true,
+  };
+
+  if (await getScoringModel("baseline-v1")) {
+    await updateScoringModel("baseline-v1", baselineModelPayload);
+  } else {
+    await createScoringModel(baselineModelPayload);
   }
 
-  for (const attributeDefinition of attributeDefinitions) {
-    await ensureValue(getAttributeDefinition(attributeDefinition.id), () =>
-      createAttributeDefinition(attributeDefinition),
-    );
+  // 3. Upsert all 42 Algerian specialties
+  for (const sp of ALGERIAN_SPECIALTIES) {
+    const existing = await getSpecialty(sp.id);
+    if (existing) {
+      const keepSurveyScores = existing.source === "resident-survey" && existing.attributeScores;
+      await updateSpecialty(sp.id, {
+        slug: sp.slug,
+        name: sp.name,
+        category: sp.category,
+        shortSummary: sp.shortSummary,
+        overview: sp.overview,
+        typicalDay: sp.typicalDay,
+        residency: sp.residency,
+        pros: sp.pros,
+        cons: sp.cons,
+        commonDiseases: sp.commonDiseases,
+        keywords: sp.keywords,
+        active: sp.active,
+        reviewStatus: sp.reviewStatus,
+        faqIds: existing.faqIds ?? [],
+        residentInterviewIds: existing.residentInterviewIds ?? [],
+        attributeScores: keepSurveyScores ? existing.attributeScores : sp.attributeScores,
+        source: keepSurveyScores ? existing.source : "baseline-estimate",
+        updatedBy: "seed",
+      });
+    } else {
+      await createSpecialty({
+        id: sp.id,
+        slug: sp.slug,
+        name: sp.name,
+        category: sp.category,
+        shortSummary: sp.shortSummary,
+        overview: sp.overview,
+        typicalDay: sp.typicalDay,
+        residency: sp.residency,
+        pros: sp.pros,
+        cons: sp.cons,
+        commonDiseases: sp.commonDiseases,
+        keywords: sp.keywords,
+        faqIds: [],
+        residentInterviewIds: [],
+        attributeScores: sp.attributeScores,
+        active: sp.active,
+        reviewStatus: sp.reviewStatus,
+        source: "baseline-estimate",
+        createdBy: "seed",
+        updatedBy: "seed",
+      });
+    }
   }
 
-  for (const scoringModel of scoringModels) {
-    await ensureValue(getScoringModel(scoringModel.id), () =>
-      createScoringModel(scoringModel),
-    );
+  // 4. Upsert 12 French starter questions aligned 1:1 with the 12 attributes
+  for (const q of STARTER_QUESTIONS) {
+    if (await getQuestion(q.id)) {
+      await updateQuestion(q.id, q);
+    } else {
+      await createQuestion(q);
+    }
   }
 
-  console.log("Seed completed successfully.");
+  console.log(
+    `Seed completed: ${CANONICAL_ATTRIBUTES.length} attributes, ${ALGERIAN_SPECIALTIES.length} specialties, ${STARTER_QUESTIONS.length} questions, 1 scoring model.`,
+  );
 }
 
 main().catch((error) => {

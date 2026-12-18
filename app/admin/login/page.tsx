@@ -2,8 +2,8 @@
 
 import {
   browserLocalPersistence,
-  onAuthStateChanged,
   setPersistence,
+  signOut,
   signInWithEmailAndPassword,
 } from "firebase/auth";
 import { useRouter } from "next/navigation";
@@ -18,13 +18,29 @@ export default function AdminLoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(firebaseClientAuth, (user) => {
-      if (user) {
-        router.replace("/admin");
-      }
-    });
+    let active = true;
 
-    return unsubscribe;
+    async function checkSession() {
+      try {
+        const response = await fetch("/api/auth/session");
+        const session: { authenticated?: boolean } = await response.json();
+
+        if (active && response.ok && session.authenticated) {
+          router.replace("/admin");
+          router.refresh();
+        }
+      } catch {
+        if (active) {
+          setErrorMessage("Unable to verify the admin session.");
+        }
+      }
+    }
+
+    void checkSession();
+
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -34,8 +50,27 @@ export default function AdminLoginPage() {
 
     try {
       await setPersistence(firebaseClientAuth, browserLocalPersistence);
-      await signInWithEmailAndPassword(firebaseClientAuth, email, password);
+      const credential = await signInWithEmailAndPassword(
+        firebaseClientAuth,
+        email,
+        password,
+      );
+      const idToken = await credential.user.getIdToken();
+      const response = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+
+      if (!response.ok) {
+        await signOut(firebaseClientAuth);
+        const result: { error?: string } = await response.json();
+        setErrorMessage(result.error ?? "Invalid session");
+        return;
+      }
+
       router.replace("/admin");
+      router.refresh();
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Unable to sign in.",

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getResponse } from "@/src/services/firestore/responses";
 import { computeScoresWithQuestions } from "@/src/services/firestore/scoring";
 import { listQuestions } from "@/src/services/firestore/questions";
-import { getScoringModel } from "@/src/services/firestore/settings";
+import { getActiveScoringModel } from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 
 export default async function ResultsPage({
@@ -22,7 +22,7 @@ export default async function ResultsPage({
     } else {
       const [questions, scoringModel, specialties] = await Promise.all([
         listQuestions(),
-        getScoringModel("baseline-v1"),
+        getActiveScoringModel(),
         listSpecialties(),
       ]);
 
@@ -32,12 +32,14 @@ export default async function ResultsPage({
         results = computeScoresWithQuestions(
           response.answers,
           scoringModel,
-          specialties.map((s) => ({
-            id: s.id,
-            name: s.name,
-            slug: s.slug,
-            attributeScores: s.attributeScores,
-          })),
+          specialties
+            .filter((s) => s.active !== false)
+            .map((s) => ({
+              id: s.id,
+              name: s.name,
+              slug: s.slug,
+              attributeScores: s.attributeScores,
+            })),
           questions,
         );
       }
