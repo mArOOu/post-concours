@@ -189,3 +189,160 @@ Paste this entire block into Copilot after Prompt 4 is done:
 >
 > **3. Verification:**
 > - Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` and fix any errors.
+
+
+---
+
+# Sprint 3 — Refonte UI/UX 100% Français, Mobile-First, Zéro Jargon & Préparation Production
+
+Run **Prompts 6, 7, and 8** in order with GitHub Copilot.
+
+**Règles strictes de design & de texte pour toute l'interface publique :**
+- **100 % Français** partout (HTML `lang="fr"`, titres, boutons, navigation, messages d'erreur, confidentialité, résultats).
+- **Mobile-first (`375px+` d'abord) :** gros boutons tactiles (`min-h-12`), zéro tableau tassé sur mobile, barre de navigation fixe en bas sur téléphone (`md:hidden`), espacement propre.
+- **Zéro jargon :** ne jamais écrire *MVP*, *Likert*, *Normalized*, *Algorithm*, *Scoring model*, *Admin shell*, *Trade-off*, *Traits*, *Snapshot*, ou des libellés bruts (`medical`, `patientContact`). Tout doit être clair et naturel pour un étudiant algérien en médecine après le concours.
+
+---
+
+## Prompt 6 — Sprint 3A: Shell Mobile-First Français, Navigation & Pages Accueil / À propos / Confidentialité / Erreurs
+
+Paste this entire block into Copilot:
+
+> Rebuild the public layout shell, navigation, home page, about page, privacy page, and error/not-found pages to be **100% French, mobile-first, and zero-jargon**. Keep `/admin/*` using its own admin layout (do NOT wrap `/admin/*` in the public navigation).
+>
+> **1. Update `app/layout.tsx`:**
+> - Change `<html lang="en">` to `<html lang="fr">`.
+> - Update `metadata`:
+>   - `title`: `"MedMatch Algeria — Orientation post-concours de résidanat"`
+>   - `description`: `"Trouvez la spécialité médicale faite pour vous en Algérie grâce à un test rapide et aux retours réels des résidents et spécialistes."`
+>
+> **2. Create reusable public navigation & shell in `src/components/layout/PublicShell.tsx`:**
+> - `"use client"` navigation components + wrapper `{ children }: { children: ReactNode }`:
+> - **Sticky top header (`bg-background/85 backdrop-blur-md border-b border-border`):**
+>   - Left: clean `MedMatch Algeria` logo/wordmark linking to `/`.
+>   - Desktop nav (`hidden md:flex`): `Accueil` (`/`), `Spécialités` (`/specialties`), `Comparer` (`/compare`), `À propos` (`/about`).
+>   - Right CTA: `Faire le test` (`/questionnaire`, compact primary pill).
+> - **Mobile bottom navigation bar (`fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface-elevated/95 backdrop-blur-lg md:hidden`):**
+>   - 4 tap-friendly items (`min-h-14` with icon/dot + short French label, highlighted using `usePathname()`):
+>     1. `Accueil` (`/`)
+>     2. `Test` (`/questionnaire`)
+>     3. `Spécialités` (`/specialties`)
+>     4. `Comparer` (`/compare`)
+> - **Compact footer:** Links to `À propos` (`/about`), `Confidentialité` (`/privacy`), and copyright `MedMatch Algeria`. **Do NOT include any link to `/admin`.**
+> - Ensure main content inside `PublicShell` has `pb-24 md:pb-12` so the fixed mobile bottom bar never overlaps buttons or footers on phones.
+>
+> **3. Rebuild `app/page.tsx` completely (100% French, mobile-first, zero jargon):**
+> - Wrap in `<PublicShell>`.
+> - **Hero section:**
+>   - Badge: `"Orientation post-concours · Algérie"`
+>   - H1: `"Trouvez la spécialité qui correspond vraiment à votre vie."`
+>   - Short 2-line subtitle: `"En 2 minutes, comparez les 42 spécialités du résidanat algérien selon votre rythme, vos envies et la réalité du terrain."`
+>   - Primary full-width-on-mobile CTA (`w-full sm:w-auto`): `"Commencer le test (2 min)"` → `/questionnaire`
+>   - Secondary CTA (`w-full sm:w-auto`): `"Explorer les 42 spécialités"` → `/specialties`
+> - **3 simple step cards (*Comment ça marche ?*):**
+>   1. `"1. Répondez à 12 questions"` — `"Vos priorités sur les gardes, la pratique, le contact patient et l'équilibre de vie."`
+>   2. `"2. Découvrez vos meilleurs choix"` — `"Un classement clair des spécialités qui collent le plus à votre profil."`
+>   3. `"3. Comparez et lisez les avis"` — `"Consultez les fiches, comparez deux spécialités côte à côte et lisez les retours du terrain."`
+> - **Popular specialties grid (*Spécialités les plus consultées*):**
+>   - Load active specialties from `listSpecialties()` (fallback to `ALGERIAN_SPECIALTIES` from `src/constants/medmatchData.ts`).
+>   - Display 6 cards (preferring `cardiologie`, `radiologie`, `dermatologie`, `pediatrie`, `anesthesie-reanimation`, `chirurgie-generale` when present) where **every card is a clickable `<Link href={\`/specialties/\${sp.slug}\`}>`** showing name, French category label, and `shortSummary`.
+> - **Remove ALL old placeholder/jargon elements:** no `"MVP"`, no `"50+ planned"`, no `"15 questions before early results"`, no `"—%"` empty bars, no `"Open admin shell"` button.
+>
+> **4. Rewrite `app/about/page.tsx`, `app/privacy/page.tsx`, `app/error.tsx`, and `app/not-found.tsx` in plain French:**
+> - Wrap `about`, `privacy`, `error`, and `not-found` in `<PublicShell>` (except keep `error.tsx` safe as a client component with clean French copy: `"Une erreur est survenue"`, `"Réessayer"`, `"Retour à l'accueil"`).
+> - `app/about/page.tsx`: Clear explanation of MedMatch Algeria's mission for Algerian medical students, zero mention of "MVP" or "hardening the engine".
+> - `app/privacy/page.tsx`: Full French translation of the privacy notice (anonymous answers, no account required, shareable link visibility, 90-day retention).
+> - `app/not-found.tsx`: Clear French 404 (`"Page introuvable"`, `"Retour à l'accueil"`).
+>
+> **5. Verify:**
+> - Run `npm run lint` and `npx tsc --noEmit` and fix any errors.
+
+---
+
+## Prompt 7 — Sprint 3B: Refonte Mobile-First & 100% Français de `/questionnaire`, `/results/[responseId]`, `/specialties`, `/specialties/[slug]` et `/compare`
+
+Paste this entire block into Copilot after Prompt 6 is done:
+
+> Wrap `/questionnaire`, `/results/[responseId]`, `/specialties`, `/specialties/[slug]`, and `/compare` inside `<PublicShell>` from `src/components/layout/PublicShell.tsx` and rebuild their UI/UX to be **100% French, mobile-first, and completely jargon-free**.
+>
+> **1. Upgrade `app/questionnaire/page.tsx`:**
+> - Translate all UI text to simple French:
+>   - Title: `"Trouver ma spécialité"`
+>   - Subtitle: `"Indiquez ce qui compte pour vous de 1 (pas du tout) à 5 (tout à fait)."`
+>   - Progress: `"Étape X sur Y"`, `"X / Y réponses"`
+>   - Buttons: `"Précédent"`, `"Suivant"`, `"Effacer mes réponses"`, `"Voir mes résultats"`, `"Enregistrement..."`
+>   - Error & loading states in French (`"Chargement des questions..."`, `"Impossible d'enregistrer vos réponses. Veuillez réessayer."`).
+> - **Mobile-first score buttons:**
+>   - Render the 5 score buttons (`1` to `5`) in a crisp 5-column horizontal grid (`grid grid-cols-5 gap-2`) so all 5 buttons fit cleanly in one row on 375px phones with `h-12` tap targets.
+>   - Labels below: `"1 · Pas du tout"` on left, `"5 · Tout à fait"` on right.
+>   - Hide raw technical `category` badges if in English or translate them to clean French (`"Rythme de vie"`, `"Pratique"`, `"Clinique"`, `"Réflexion"`, `"Carrière"`, `"Algérie"`).
+> - **Privacy checkbox on final step:** `"J'ai lu la politique de confidentialité et j'accepte l'enregistrement anonyme de mes réponses pour calculer mes résultats."` (linking `"politique de confidentialité"` to `/privacy`).
+> - Keep `localStorage` draft persistence (`medmatch_questionnaire_draft_v1`), deterministic `q001`..`q012` sorting, and `POST /api/responses` unchanged.
+>
+> **2. Upgrade `app/results/[responseId]/page.tsx` & `CopyResultsLinkButton.tsx`:**
+> - Translate everything to plain French:
+>   - `CopyResultsLinkButton.tsx`: `"Copier le lien"`, `"Lien copié !"`, `"Impossible de copier le lien."`
+>   - Page header: `"Vos résultats"`, `"Les spécialités qui vous correspondent le mieux"`, `"Basé sur vos réponses. Plus le score est élevé, plus la spécialité correspond à vos critères."`
+>   - Top actions: `"Refaire le test"`, `"Toutes les spécialités"`, `"Copier le lien"`, `"Comparer mon top 2"`.
+> - **Mobile-first Top 3 + Compact Rest:**
+>   - Highlight the **Top 3** specialties (`#1`, `#2`, `#3`) as featured cards with rank badge, match `%`, readable French criterion labels (`attributeLabelMap`), alignment bar, and plain-French explanations:
+>     - `"Point fort"` (when difference `<= 1`)
+>     - `"Écart à noter"` (when difference `>= 2`, e.g. `"Vous : 5 · Spécialité : 2"`)
+>     - Buttons: `"Voir la fiche"` and `"Comparer"`.
+>   - Render specialties `#4` onward in a compact, clean list (or expandable `<details>` section `"Voir les autres spécialités (${results.length - 3})"`) with name, rank, `%`, and direct link so mobile scrolling stays fast and readable.
+>
+> **3. Upgrade `app/specialties/page.tsx`, `SpecialtiesExplorerClient.tsx`, & `app/specialties/[slug]/page.tsx`:**
+> - Create a shared category label helper (e.g. `medical` → `"Médicale"`, `surgical` → `"Chirurgicale"`, `diagnostic` → `"Diagnostique"`, `other` → `"Autre"`) and use it instead of raw English category strings (`medical`, `surgical`, etc.) everywhere.
+> - Translate all remaining English UI copy in `app/specialties/page.tsx` and `SpecialtiesExplorerClient.tsx` (`"Les spécialités du résidanat"`, `"Parcourez les 42 spécialités disponibles en Algérie..."`, `"Réinitialiser"`, `"Nom, domaine ou mot-clé..."`).
+> - Translate all remaining English headings/buttons in `app/specialties/[slug]/page.tsx`:
+>   - `"← Retour aux spécialités"`, `"Faire le test"`, `"En bref"`, `"Une journée type"`, `"Le résidanat"`, `"Mots-clés"`, `"Pathologies fréquentes"`, `"Points forts"`, `"Points faibles"`, `"Profil de la spécialité"`, `"Basé sur des avis terrain"` / `"Estimation initiale"`, `"Avis de résidents, assistants et spécialistes"`, `"Questions fréquentes"`, `"Comparer avec une autre spécialité"`.
+>
+> **4. Upgrade `app/compare/page.tsx` & `CompareClient.tsx`:**
+> - Translate all headings, labels, and buttons to French (`"Comparer deux spécialités"`, `"Première spécialité"`, `"Deuxième spécialité"`, `"Inverser"`, `"Voir la fiche"`, `"Formation & points clés"`, `"Points forts"`, `"Points faibles"`).
+> - **Mobile-first comparison rows:**
+>   - On `< md`, display each of the 12 criteria as a clean stacked mobile card: criterion title at top, then Specialty A (`left.name` + bar + `X/5`) and Specialty B (`right.name` + bar + `X/5`) stacked underneath.
+>   - On `md+`, keep the 3-column desktop comparison grid.
+>
+> **5. Verify:**
+> - Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` and fix any errors.
+
+---
+
+## Prompt 8 — Sprint 3C: Real `/admin` Dashboard, Score Editor Consolidation & Launch Hardening
+
+Paste this entire block into Copilot after Prompt 7 is done:
+
+> Complete the admin polish, rate limiting, 90-day TTL retention, `.env.local.example`, and automated scoring tests for production launch.
+>
+> **1. Build a real `/admin` Dashboard (`app/admin/(protected)/page.tsx`):**
+> - Call `await requireAdminPageSession()` at the top.
+> - Fetch `listSpecialties()`, `listQuestions()`, `listResponses()`, and `listInterviews()` in parallel.
+> - Render summary cards (Total spécialités actives, Questions actives, Réponses étudiants, Avis terrain approuvés / en attente) and an **État des données (Data health)** checklist alerting the admin when:
+>   - Resident interviews have `approvalStatus === "pending-review"` (link to `/admin/resident-interviews`).
+>   - Specialties still have `source !== "resident-survey"` (count of baseline estimates).
+>   - Active questions are missing `traitIds` or have empty `questionText` (link to `/admin/questions`).
+> - Add quick-action links to `/admin/specialties`, `/admin/specialty-profiles`, `/admin/resident-interviews`, and `/admin/analytics`.
+>
+> **2. Consolidate Duplicate Score Editor:**
+> - Update `app/admin/(protected)/scores/page.tsx` to call `await requireAdminPageSession()` and `redirect("/admin/specialty-profiles")` from `next/navigation`, so `/admin/specialty-profiles` is the single canonical 12-dimension score editor.
+>
+> **3. Protect `POST /api/responses` & Enforce 90-Day Retention:**
+> - In `src/services/firestore/responses.ts`:
+>   - Add optional `expiresAt?: Timestamp` to `ResponseRecord`.
+>   - In `createResponse()`, automatically set `expiresAt: Timestamp.fromMillis(Date.now() + 90 * 24 * 60 * 60 * 1000)` (90 days from creation, matching the `/privacy` notice and ready for a Firestore TTL policy on `responses.expiresAt`).
+> - In `app/api/responses/route.ts`:
+>   - Add a lightweight in-memory rate limiter keyed by client IP (`x-forwarded-for` first IP or `x-real-ip` fallback `"unknown"`): allow max **15 submissions per 10 minutes** per IP (cleaning expired map entries opportunistically). When exceeded, return HTTP `429` with `{ error: "Trop de soumissions récentes. Veuillez réessayer dans quelques minutes." }`.
+>   - Return clear French error messages for invalid payloads/answers (`400`) and server failures (`500`).
+>
+> **4. Add `.env.local.example` & Scoring Unit Tests:**
+> - Create `.env.local.example` with all keys required by `lib/firebase/env.ts` (`NEXT_PUBLIC_FIREBASE_API_KEY=`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID=`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=`, `NEXT_PUBLIC_FIREBASE_APP_ID=`, `FIREBASE_PROJECT_ID=`, `FIREBASE_CLIENT_EMAIL=`, `FIREBASE_PRIVATE_KEY=`), using empty placeholders only.
+> - Create `scripts/test-scoring.ts` using `node:assert/strict` (no external test runner needed) testing `computeScoresWithQuestions` across:
+>   1. Perfect match (`100%`) vs opposite preferences (`0%`).
+>   2. Reverse scoring on `1–5` and `1–10` scales (`min + max - answer`).
+>   3. Skipping `active: false` questions and sentinel `0` answers.
+>   4. Merging partial Firestore `attributeScores` with canonical baseline scores.
+>   5. Safe handling when `scoringModel.weights` is empty (`totalModelWeight === 0` returns `0`, never `NaN`).
+> - Add `"test:scoring": "tsx scripts/test-scoring.ts"` to `package.json`.
+>
+> **5. Verify:**
+> - Run `npm run test:scoring`, `npm run lint`, `npx tsc --noEmit`, and `npm run build` and confirm all pass with zero errors.
