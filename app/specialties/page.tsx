@@ -47,7 +47,7 @@ export default async function SpecialtiesPage() {
               Les spécialités du résidanat
             </h1>
             <p className="mt-5 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-              Parcourez les 42 spécialités disponibles en Algérie. Recherchez
+              Parcourez les {display.length} spécialités disponibles en Algérie. Recherchez
               par nom, domaine ou mot-clé, puis consultez les fiches et comparez
               les possibilités.
             </p>

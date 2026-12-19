@@ -1,8 +1,5 @@
 import { Timestamp } from "firebase-admin/firestore";
-import {
-  ALGERIAN_SPECIALTIES,
-  CANONICAL_ATTRIBUTES,
-} from "@/src/constants/medmatchData";
+import { ALGERIAN_SPECIALTIES } from "@/src/constants/medmatchData";
 import { listInterviews } from "@/src/services/firestore/interviews";
 import {
   createProfile,
@@ -11,6 +8,12 @@ import {
   updateProfile,
 } from "@/src/services/firestore/profiles";
 import { getSpecialty, updateSpecialty } from "@/src/services/firestore/specialties";
+import {
+  computeWeightedAttributeScores,
+  getRespondentWeight,
+} from "@/src/utils/respondentWeights";
+
+export { computeWeightedAttributeScores, getRespondentWeight };
 
 export async function recalculateSpecialtyProfile(specialtyId: string) {
   if (!specialtyId) return;
@@ -46,17 +49,7 @@ export async function recalculateSpecialtyProfile(specialtyId: string) {
     return;
   }
 
-  const aggregatedScores: Record<string, number> = {};
-  for (const attr of CANONICAL_ATTRIBUTES) {
-    const vals = approved
-      .map((item) => item.normalizedScores?.[attr.id])
-      .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-    if (vals.length > 0) {
-      const mean = vals.reduce((sum, v) => sum + v, 0) / vals.length;
-      aggregatedScores[attr.id] = Math.round(mean * 100) / 100;
-    }
-  }
-
+  const aggregatedScores = computeWeightedAttributeScores(approved);
   const count = approved.length;
   const confidence = Math.round(Math.min(1, count / 10) * 100) / 100;
   const interviewIds = approved.map((item) => item.id);
@@ -64,7 +57,7 @@ export async function recalculateSpecialtyProfile(specialtyId: string) {
   const existingProfile = await getProfile(specialtyId);
   if (existingProfile) {
     await updateProfile(specialtyId, {
-      algorithmVersion: "2.0.0",
+      algorithmVersion: "2.1.0",
       scores: aggregatedScores,
       confidence,
       numberOfResidents: count,
@@ -73,7 +66,7 @@ export async function recalculateSpecialtyProfile(specialtyId: string) {
     await createProfile({
       id: specialtyId,
       specialtyId,
-      algorithmVersion: "2.0.0",
+      algorithmVersion: "2.1.0",
       scores: aggregatedScores,
       confidence,
       numberOfResidents: count,
@@ -94,4 +87,22 @@ export async function recalculateSpecialtyProfile(specialtyId: string) {
       updatedBy: "admin-approval",
     });
   }
+}
+
+export async function recalculateAllApprovedSpecialtyProfiles() {
+  const allInterviews = await listInterviews();
+  const specialtyIds = Array.from(
+    new Set(
+      allInterviews
+        .filter((item) => item.approvalStatus === "approved")
+        .map((item) => item.residentInfo?.specialtyId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  for (const specialtyId of specialtyIds) {
+    await recalculateSpecialtyProfile(specialtyId);
+  }
+
+  return specialtyIds;
 }

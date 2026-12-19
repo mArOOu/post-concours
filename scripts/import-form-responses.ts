@@ -8,6 +8,7 @@ import {
   SPECIALTY_FORM_LABEL_TO_SLUG,
   type CanonicalAttributeId,
 } from "@/src/constants/medmatchData";
+import { computeWeightedAttributeScores } from "@/src/services/firestore/interviewAggregation";
 import {
   createInterview,
   getInterview,
@@ -166,16 +167,7 @@ async function recalculateSpecialtyAggregates(dryRun: boolean) {
   }
 
   for (const [specialtyId, interviews] of grouped.entries()) {
-    const aggregatedScores: Record<string, number> = {};
-    for (const attr of CANONICAL_ATTRIBUTES) {
-      const vals = interviews
-        .map((i) => i.normalizedScores?.[attr.id])
-        .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-      if (vals.length > 0) {
-        const mean = vals.reduce((sum, v) => sum + v, 0) / vals.length;
-        aggregatedScores[attr.id] = Math.round(mean * 100) / 100;
-      }
-    }
+    const aggregatedScores = computeWeightedAttributeScores(interviews);
 
     const count = interviews.length;
     const confidence = Math.round(Math.min(1, count / 10) * 100) / 100;
@@ -191,7 +183,7 @@ async function recalculateSpecialtyAggregates(dryRun: boolean) {
     const existingProfile = await getProfile(specialtyId);
     if (existingProfile) {
       await updateProfile(specialtyId, {
-        algorithmVersion: "2.0.0",
+        algorithmVersion: "2.1.0",
         scores: aggregatedScores,
         confidence,
         numberOfResidents: count,
@@ -200,7 +192,7 @@ async function recalculateSpecialtyAggregates(dryRun: boolean) {
       await createProfile({
         id: specialtyId,
         specialtyId,
-        algorithmVersion: "2.0.0",
+        algorithmVersion: "2.1.0",
         scores: aggregatedScores,
         confidence,
         numberOfResidents: count,

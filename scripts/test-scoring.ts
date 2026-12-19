@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { ALGERIAN_SPECIALTIES } from "../src/constants/medmatchData";
 import { computeScoresWithQuestions } from "../src/services/firestore/scoring";
+import {
+  computeWeightedAttributeScores,
+  getRespondentWeight,
+} from "../src/utils/respondentWeights";
 
 const oneAttributeModel = { weights: { lifestyle: 1 } };
 const lifestyleSpecialty = {
@@ -113,5 +117,24 @@ const emptyWeightsResult = computeScoresWithQuestions(
 )[0];
 assert.equal(emptyWeightsResult.matchScore, 0);
 assert.ok(Number.isFinite(emptyWeightsResult.matchScore));
+
+// Seniority weighting checks (R1 < R5 < Assistant < Specialist)
+const wR1 = getRespondentWeight({ specialtyId: "radiologie", role: "resident", year: "R1" });
+const wR5 = getRespondentWeight({ specialtyId: "radiologie", role: "resident", year: "R5" });
+const wAssistant = getRespondentWeight({ specialtyId: "radiologie", role: "assistant" });
+const wSpecialist = getRespondentWeight({
+  specialtyId: "radiologie",
+  role: "specialist",
+  year: "5 à 10 ans",
+});
+assert.ok(wR5 > wR1, "R5 must outweigh R1");
+assert.ok(wAssistant > wR5, "Assistant must outweigh R5");
+assert.ok(wSpecialist > wAssistant, "Senior specialist must outweigh assistant");
+
+const weightedScores = computeWeightedAttributeScores([
+  { residentInfo: { specialtyId: "radiologie", role: "resident", year: "R1" }, normalizedScores: { lifestyle: 1 } },
+  { residentInfo: { specialtyId: "radiologie", role: "resident", year: "R5" }, normalizedScores: { lifestyle: 5 } },
+]);
+assert.ok(weightedScores.lifestyle > 3, `Expected R5 to pull average above 3, got ${weightedScores.lifestyle}`);
 
 console.log("Tous les tests du calcul ont réussi.");

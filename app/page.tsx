@@ -84,7 +84,7 @@ export default async function Home() {
               Trouvez la spécialité qui correspond vraiment à votre vie.
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-              En 2 minutes, comparez les 42 spécialités du résidanat algérien
+              En 2 minutes, comparez les {availableSpecialties.length} spécialités du résidanat algérien
               selon votre rythme, vos envies et la réalité du terrain.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -98,7 +98,7 @@ export default async function Home() {
                 href="/specialties"
                 className="ui-button ui-button-secondary min-h-12 w-full justify-center sm:w-auto"
               >
-                Explorer les 42 spécialités
+                Explorer les {availableSpecialties.length} spécialités
               </Link>
             </div>
           </div>
@@ -154,7 +154,7 @@ export default async function Home() {
               href="/specialties"
               className="min-h-12 inline-flex items-center font-semibold text-accent hover:underline"
             >
-              Voir les 42 spécialités
+              Voir les {availableSpecialties.length} spécialités
             </Link>
           </div>
 

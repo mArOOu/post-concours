@@ -340,7 +340,15 @@ export default async function SpecialtyDetailPage({
                   const showCreditedName =
                     Boolean(info?.residentName) &&
                     allowsCreditedName(answers.consentChoice);
+                  const creditedDoctorName =
+                    showCreditedName && info?.residentName
+                      ? /^dr\.?\s/i.test(info.residentName.trim())
+                        ? info.residentName.trim()
+                        : `Dr. ${info.residentName.trim()}`
+                      : null;
                   const rating = getDisplayText(answers.overallRating);
+                  const originalSubjective =
+                    interview.originalSnapshot?.subjectiveAnswers ?? {};
                   const details = [
                     { key: "typicalDay", label: "Journée type" },
                     { key: "pros", label: "Points forts" },
@@ -348,13 +356,29 @@ export default async function SpecialtyDetailPage({
                     { key: "whoShouldAvoid", label: "Profil à éviter" },
                     { key: "advice", label: "Conseil" },
                   ]
-                    .map((item) => ({
-                      ...item,
-                      text: getDisplayText(answers[item.key]),
-                    }))
+                    .map((item) => {
+                      const text = getDisplayText(answers[item.key]);
+                      const rawOriginal = getDisplayText(
+                        originalSubjective[item.key],
+                      );
+                      const originalText =
+                        rawOriginal &&
+                        text &&
+                        rawOriginal.length > 1 &&
+                        rawOriginal.trim() !== text.trim()
+                          ? rawOriginal
+                          : null;
+                      return { ...item, text, originalText };
+                    })
                     .filter(
-                      (item): item is typeof item & { text: string } =>
-                        item.text !== null,
+                      (
+                        item,
+                      ): item is {
+                        key: string;
+                        label: string;
+                        text: string;
+                        originalText: string | null;
+                      } => item.text !== null,
                     );
 
                   return (
@@ -362,9 +386,9 @@ export default async function SpecialtyDetailPage({
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <p className="font-semibold">{metadata}</p>
-                          {showCreditedName && (
-                            <p className="mt-1 text-sm text-muted">
-                              {info.residentName}
+                          {creditedDoctorName && (
+                            <p className="mt-1 text-sm font-medium text-accent">
+                              {creditedDoctorName}
                             </p>
                           )}
                         </div>
@@ -377,9 +401,14 @@ export default async function SpecialtyDetailPage({
                               <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
                                 {detail.label}
                               </dt>
-                              <dd className="mt-1 text-sm leading-relaxed">
+                              <dd className="mt-1 whitespace-pre-line text-sm leading-relaxed">
                                 {detail.text}
                               </dd>
+                              {detail.originalText && (
+                                <p className="mt-1 whitespace-pre-line text-xs font-light italic leading-relaxed text-muted/75">
+                                  « {detail.originalText} »
+                                </p>
+                              )}
                             </div>
                           ))}
                         </dl>

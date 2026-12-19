@@ -5,6 +5,7 @@ import {
   CANONICAL_ATTRIBUTES,
   STARTER_QUESTIONS,
 } from "@/src/constants/medmatchData";
+import { recalculateAllApprovedSpecialtyProfiles } from "@/src/services/firestore/interviewAggregation";
 import {
   createQuestion,
   getQuestion,
@@ -47,17 +48,52 @@ async function cleanupLegacyAndPlaceholderDocs() {
     }
   }
 
+  const interviewMigrations: Record<string, string> = {
+    "chirurgie-digestive": "chirurgie-viscerale",
+    "carcinologie-medicale": "oncologie",
+    "chirurgie-thoracique-cv": "chirurgie-cardiovasculaire",
+  };
+  const interviewSnap = await db.collection("residentInterviews").get();
+  let migratedInterviews = 0;
+  for (const doc of interviewSnap.docs) {
+    const data = doc.data();
+    const oldId = data.residentInfo?.specialtyId;
+    const newId = typeof oldId === "string" ? interviewMigrations[oldId] : undefined;
+    if (newId) {
+      await doc.ref.set(
+        {
+          ...data,
+          residentInfo: {
+            ...data.residentInfo,
+            specialtyId: newId,
+          },
+        },
+        { merge: false },
+      );
+      migratedInterviews += 1;
+    }
+  }
+
   const legacySpecialties = [
     "test",
     "internal-medicine",
     "radiology",
     "general-surgery",
+    "stomatologie",
+    "carcinologie-medicale",
+    "chirurgie-thoracique-cv",
+    "chirurgie-digestive",
   ];
   for (const id of legacySpecialties) {
     const ref = db.collection("specialties").doc(id);
     const snap = await ref.get();
     if (snap.exists) {
       await ref.delete();
+    }
+    const profileRef = db.collection("specialtyProfiles").doc(id);
+    const profileSnap = await profileRef.get();
+    if (profileSnap.exists) {
+      await profileRef.delete();
     }
   }
 
@@ -70,7 +106,9 @@ async function cleanupLegacyAndPlaceholderDocs() {
     }
   }
 
-  console.log(`Cleanup complete (removed ${deletedEmptyCount} empty placeholder docs and legacy demo records).`);
+  console.log(
+    `Cleanup complete (removed ${deletedEmptyCount} empty placeholder docs, migrated ${migratedInterviews} interviews, and removed legacy specialty/attribute records).`,
+  );
 }
 
 async function main() {
@@ -173,8 +211,11 @@ async function main() {
     }
   }
 
+  // 5. Recalculate seniority-weighted specialty profiles for all approved interviews
+  const recalculated = await recalculateAllApprovedSpecialtyProfiles();
+
   console.log(
-    `Seed completed: ${CANONICAL_ATTRIBUTES.length} attributes, ${ALGERIAN_SPECIALTIES.length} specialties, ${STARTER_QUESTIONS.length} questions, 1 scoring model.`,
+    `Seed completed: ${CANONICAL_ATTRIBUTES.length} attributes, ${ALGERIAN_SPECIALTIES.length} specialties, ${STARTER_QUESTIONS.length} questions, 1 scoring model, ${recalculated.length} specialtyProfiles recalculated.`,
   );
 }
 
