@@ -74,6 +74,9 @@ export default function PublicShell({ children }: { children: ReactNode }) {
               <Link href="/about" className="hover:text-foreground">
                 À propos
               </Link>
+              <Link href="/about#remerciements" className="hover:text-foreground">
+                Remerciements
+              </Link>
               <Link href="/privacy" className="hover:text-foreground">
                 Confidentialité
               </Link>

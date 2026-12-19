@@ -13,6 +13,7 @@ const navigation = [
   { label: "Traits", href: "/admin/traits" },
   { label: "Specialty Profiles", href: "/admin/specialty-profiles" },
   { label: "Resident Interviews", href: "/admin/resident-interviews" },
+  { label: "Remerciements", href: "/admin/contributors" },
   { label: "FAQ", href: "/admin/faq" },
   { label: "Settings", href: "/admin/settings" },
   { label: "Analytics", href: "/admin/analytics" },

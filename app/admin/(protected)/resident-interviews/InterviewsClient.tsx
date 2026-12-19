@@ -1,12 +1,21 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { deleteInterviewAction } from "./interviewsActions";
+import {
+  ALGERIAN_SPECIALTIES,
+  CANONICAL_ATTRIBUTES,
+} from "@/src/constants/medmatchData";
+import {
+  deleteInterviewAction,
+  updateInterviewAction,
+} from "./interviewsActions";
 
 type ResidentInterviewRecord = {
   id: string;
   residentInfo: {
     specialtyId: string;
+    role?: "resident" | "assistant" | "specialist";
     residentName?: string;
     hospital?: string;
     wilaya?: string;
@@ -16,113 +25,361 @@ type ResidentInterviewRecord = {
   objectiveAnswers: Record<string, unknown>;
   subjectiveAnswers: Record<string, unknown>;
   normalizedScores: Record<string, number>;
-  approvalStatus: string;
+  approvalStatus: "draft" | "pending-review" | "approved" | "rejected";
   approvedBy?: string;
   approvedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
 };
 
-export default function InterviewsClient({ interviews }: { interviews: ResidentInterviewRecord[] }) {
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending-review" | "approved" | "rejected" | "draft">("all");
+const SPECIALTY_NAME_BY_ID = new Map(
+  ALGERIAN_SPECIALTIES.map((sp) => [sp.slug, sp.name]),
+);
+
+const STATUS_LABELS: Record<
+  "all" | ResidentInterviewRecord["approvalStatus"],
+  string
+> = {
+  all: "Tous",
+  "pending-review": "En attente",
+  approved: "Approuvés",
+  rejected: "Rejetés",
+  draft: "Brouillons",
+};
+
+const STATUS_BADGE_STYLES: Record<
+  ResidentInterviewRecord["approvalStatus"],
+  string
+> = {
+  approved: "bg-emerald-50 text-emerald-700",
+  rejected: "bg-red-50 text-red-600",
+  "pending-review": "bg-amber-50 text-amber-700",
+  draft: "bg-muted/20 text-muted",
+};
+
+function getConsentBadge(consentChoice: unknown): {
+  label: string;
+  className: string;
+} {
+  const norm =
+    typeof consentChoice === "string"
+      ? consentChoice
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+      : "";
+
+  if (norm.startsWith("non")) {
+    return {
+      label: "Stats uniquement",
+      className: "bg-slate-100 text-slate-700",
+    };
+  }
+  if (norm.includes("prenom") || norm.includes("initiales")) {
+    return {
+      label: "Public crédité",
+      className: "bg-blue-50 text-blue-700",
+    };
+  }
+  return {
+    label: "Public anonyme",
+    className: "bg-emerald-50 text-emerald-700",
+  };
+}
+
+function getRoleLabel(role?: ResidentInterviewRecord["residentInfo"]["role"]) {
+  if (role === "resident") return "Résident(e)";
+  if (role === "assistant") return "Assistant(e)";
+  if (role === "specialist") return "Spécialiste";
+  return "Médecin";
+}
+
+function getText(value: unknown): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+  return null;
+}
+
+export default function InterviewsClient({
+  interviews,
+}: {
+  interviews: ResidentInterviewRecord[];
+}) {
+  const router = useRouter();
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | ResidentInterviewRecord["approvalStatus"]
+  >("pending-review");
   const [search, setSearch] = useState("");
-  const [approving, setApproving] = useState<Set<string>>(new Set());
+  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+
+  const counts: Record<
+    "all" | ResidentInterviewRecord["approvalStatus"],
+    number
+  > = {
+    all: interviews.length,
+    "pending-review": interviews.filter(
+      (iv) => iv.approvalStatus === "pending-review",
+    ).length,
+    approved: interviews.filter((iv) => iv.approvalStatus === "approved").length,
+    rejected: interviews.filter((iv) => iv.approvalStatus === "rejected").length,
+    draft: interviews.filter((iv) => iv.approvalStatus === "draft").length,
+  };
 
   const filtered = interviews.filter((iv) => {
-    if (statusFilter !== "all" && iv.approvalStatus !== statusFilter) return false;
-    if (search) {
+    if (statusFilter !== "all" && iv.approvalStatus !== statusFilter) {
+      return false;
+    }
+    if (search.trim()) {
       const r = iv.residentInfo;
-      const haystack = [r.residentName, r.hospital, r.wilaya, r.specialtyId, iv.id].join(" ").toLowerCase();
-      if (!haystack.includes(search.toLowerCase())) return false;
+      const specialtyName = SPECIALTY_NAME_BY_ID.get(r.specialtyId) ?? "";
+      const haystack = [
+        specialtyName,
+        r.specialtyId,
+        r.residentName,
+        r.hospital,
+        r.wilaya,
+        r.year,
+        iv.id,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(search.toLowerCase().trim())) return false;
     }
     return true;
   });
 
-  const handleApprove = async (id: string) => {
-    setApproving((prev) => new Set(prev).add(id));
+  const runAction = async (id: string, fn: () => Promise<void>) => {
+    setError(null);
+    setBusyIds((prev) => new Set(prev).add(id));
     try {
-      await fetch(`/api/interviews/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ approvalStatus: "approved", approvedBy: "admin" }),
-      });
-      window.location.reload();
+      await fn();
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Une erreur est survenue.",
+      );
     } finally {
-      setApproving((prev) => { const next = new Set(prev); next.delete(id); return next; });
+      setBusyIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
-  const handleReject = async (id: string) => {
-    if (!confirm("Rejeter cet entretien ?")) return;
-    await fetch(`/api/interviews/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approvalStatus: "rejected" }),
-    });
-    window.location.reload();
+  const handleStatusChange = (
+    id: string,
+    approvalStatus: ResidentInterviewRecord["approvalStatus"],
+  ) =>
+    runAction(id, () => updateInterviewAction(id, { approvalStatus }));
+
+  const handleDelete = (id: string) => {
+    if (!confirm("Supprimer définitivement cet avis ?")) return;
+    void runAction(id, () => deleteInterviewAction(id));
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em]">Entretiens avec des résidents</h1>
-          <p className="text-sm text-muted mt-1">Gérez les entretiens collectés auprès des résidents en exercice. Validez ou rejetez chaque entrée.</p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">
+          Avis de résidents, assistants et spécialistes
+        </h1>
+        <p className="mt-1 text-sm text-muted">
+          Relisez chaque retour avant validation. La validation met
+          automatiquement à jour les notes moyennes de la spécialité.
+        </p>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        {(["all", "draft", "pending-review", "approved", "rejected"] as const).map((s) => (
-          <button key={s} onClick={() => setStatusFilter(s)} className={`rounded-lg px-3 py-1 text-sm capitalize ${statusFilter === s ? "bg-accent/10 text-accent" : "bg-white/50 text-muted hover:bg-white/80"}`}>
-            {s === "all" ? "Tous" : s === "pending-review" ? "En attente" : s.charAt(0).toUpperCase() + s.slice(1)}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          ["pending-review", "approved", "rejected", "draft", "all"] as const
+        ).map((status) => (
+          <button
+            key={status}
+            type="button"
+            onClick={() => setStatusFilter(status)}
+            className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+              statusFilter === status
+                ? "border-accent bg-accent text-accent-foreground"
+                : "border-border bg-white/60 text-muted hover:border-accent"
+            }`}
+          >
+            {STATUS_LABELS[status]} ({counts[status]})
           </button>
         ))}
-        <div className="relative ml-auto">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher..." className="ui-input h-8 w-48 pl-8 text-sm" />
-          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted text-sm">🔍</span>
-        </div>
+
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Rechercher spécialité, wilaya…"
+          className="ui-input ml-auto h-10 w-full text-sm sm:w-64"
+        />
       </div>
 
       {filtered.length === 0 ? (
-        <div className="ui-empty-state"><p className="text-sm text-muted">Aucun entretien.</p></div>
+        <div className="ui-empty-state">
+          <p className="text-sm text-muted">
+            Aucun avis dans cette catégorie.
+          </p>
+        </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {filtered.map((iv) => {
             const r = iv.residentInfo;
-            const statusColor = iv.approvalStatus === "approved" ? "text-emerald-600" : iv.approvalStatus === "rejected" ? "text-red-500" : iv.approvalStatus === "pending-review" ? "text-amber-600" : "text-muted";
-            const statusBg = iv.approvalStatus === "approved" ? "bg-emerald-50" : iv.approvalStatus === "rejected" ? "bg-red-50" : iv.approvalStatus === "pending-review" ? "bg-amber-50" : "bg-muted";
+            const specialtyName =
+              SPECIALTY_NAME_BY_ID.get(r.specialtyId) ?? r.specialtyId;
+            const consent = getConsentBadge(iv.subjectiveAnswers?.consentChoice);
+            const overallRating = getText(iv.subjectiveAnswers?.overallRating);
+            const isBusy = busyIds.has(iv.id);
+
+            const writtenSections = [
+              { label: "Journée type", value: getText(iv.subjectiveAnswers?.typicalDay) },
+              { label: "Points forts", value: getText(iv.subjectiveAnswers?.pros) },
+              { label: "Points faibles", value: getText(iv.subjectiveAnswers?.cons) },
+              { label: "Profil à éviter", value: getText(iv.subjectiveAnswers?.whoShouldAvoid) },
+              { label: "Conseil", value: getText(iv.subjectiveAnswers?.advice) },
+              { label: "Refaire ce choix ?", value: getText(iv.subjectiveAnswers?.wouldChooseAgain) },
+            ].filter(
+              (item): item is { label: string; value: string } =>
+                item.value !== null,
+            );
+
             return (
-              <div key={iv.id} className="ui-card rounded-xl border border-border/40 bg-white/40 p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`text-sm font-medium text-foreground`}>{r.residentName || "Résident sans nom"}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] ${statusBg} ${statusColor}`}>{iv.approvalStatus}</span>
+              <article
+                key={iv.id}
+                className="ui-card rounded-xl border border-border/40 bg-white/50 p-5"
+              >
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-semibold">
+                        {specialtyName}
+                      </h2>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE_STYLES[iv.approvalStatus]}`}
+                      >
+                        {STATUS_LABELS[iv.approvalStatus]}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${consent.className}`}
+                      >
+                        {consent.label}
+                      </span>
+                      {overallRating && (
+                        <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
+                          {overallRating} / 5
+                        </span>
+                      )}
                     </div>
-                    <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                      {r.specialtyId && <div className="text-muted"><span className="text-foreground/50">Spécialité:</span> {r.specialtyId.slice(0,8)}...</div>}
-                      {r.hospital && <div><span className="text-foreground/50">Hôpital:</span> {r.hospital}</div>}
-                      {r.wilaya && <div><span className="text-foreground/50">Wilaya:</span> {r.wilaya}</div>}
-                      {r.year && <div><span className="text-foreground/50">Année:</span> {r.year}</div>}
-                    </div>
-                    <div className="mt-2 flex items-center gap-2 text-[11px] text-foreground/40">
-                      <span>Créé le {iv.createdAt ? iv.createdAt.toLocaleDateString("fr-FR") : "—"}</span>
-                      <span className="ml-auto">ID: {iv.id.slice(0,8)}</span>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+                      <span>{getRoleLabel(r.role)}</span>
+                      {r.year && <span>{r.year}</span>}
+                      {r.wilaya && <span>{r.wilaya}</span>}
+                      {r.hospital && <span>{r.hospital}</span>}
+                      {r.residentName && <span>Crédit : {r.residentName}</span>}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {iv.approvalStatus === "pending-review" && (
-                      <>
-                        <button onClick={() => handleApprove(iv.id)} disabled={approving.has(iv.id)} className="ui-btn primary text-xs">{approving.has(iv.id) ? "..." : "Valider"}</button>
-                        <button onClick={() => handleReject(iv.id)} className="ui-btn ghost text-xs text-red-500">Rejeter</button>
-                      </>
-                    )}
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {iv.approvalStatus !== "approved" && (
-                      <button onClick={() => deleteInterviewAction(iv.id)} className="ui-btn ghost text-xs text-red-500">Supprimer</button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusChange(iv.id, "approved")}
+                        className="ui-button ui-button-primary min-h-9 px-4 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        {isBusy ? "..." : "Valider"}
+                      </button>
                     )}
+                    {iv.approvalStatus !== "rejected" && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleStatusChange(iv.id, "rejected")}
+                        className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs text-red-600 disabled:opacity-50"
+                      >
+                        Rejeter
+                      </button>
+                    )}
+                    {iv.approvalStatus !== "pending-review" && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          handleStatusChange(iv.id, "pending-review")
+                        }
+                        className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        En attente
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleDelete(iv.id)}
+                      className="ui-button ui-button-ghost min-h-9 px-3 py-1.5 text-xs text-red-600 disabled:opacity-50"
+                    >
+                      Supprimer
+                    </button>
                   </div>
                 </div>
-              </div>
+
+                <details className="mt-4 rounded-lg border border-border/40 bg-white/40 p-3">
+                  <summary className="cursor-pointer text-sm font-medium">
+                    Voir le détail (textes &amp; 12 notes)
+                  </summary>
+                  <div className="mt-3 space-y-4">
+                    {writtenSections.length > 0 && (
+                      <dl className="grid gap-3 sm:grid-cols-2">
+                        {writtenSections.map((section) => (
+                          <div key={section.label}>
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                              {section.label}
+                            </dt>
+                            <dd className="mt-1 whitespace-pre-line text-sm">
+                              {section.value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                      {CANONICAL_ATTRIBUTES.map((attr) => (
+                        <div
+                          key={attr.id}
+                          className="rounded-lg border border-border/30 bg-background/60 px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="block truncate text-muted">
+                            {attr.name}
+                          </span>
+                          <span className="font-semibold">
+                            {iv.normalizedScores?.[attr.id] ?? "—"} / 5
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+              </article>
             );
           })}
         </div>

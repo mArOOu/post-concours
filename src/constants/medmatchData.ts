@@ -1,5 +1,8 @@
 import type { SpecialtyCategory } from "@/src/services/firestore/specialties.types";
 
+export const RESIDENT_SURVEY_FORM_URL =
+  "https://docs.google.com/forms/d/1Nw4KORbdG1EJvJKTRwJcAkWkzecWkfM4N7Ts62LLLrc/viewform";
+
 export interface CanonicalAttributeDefinition {
   id:
     | "lifestyle"

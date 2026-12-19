@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PublicShell from "@/src/components/layout/PublicShell";
-import { ALGERIAN_SPECIALTIES, CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
+import {
+  ALGERIAN_SPECIALTIES,
+  CANONICAL_ATTRIBUTES,
+  RESIDENT_SURVEY_FORM_URL,
+} from "@/src/constants/medmatchData";
 import { listFaqs } from "@/src/services/firestore/faq";
 import { listInterviews } from "@/src/services/firestore/interviews";
 import { listAttributeDefinitions } from "@/src/services/firestore/settings";
@@ -12,6 +16,27 @@ import {
 import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
 export const revalidate = 60;
+
+function normalizeConsent(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+function allowsPublicTestimonial(consentChoice: unknown): boolean {
+  const norm = normalizeConsent(consentChoice);
+  if (norm.startsWith("non")) return false;
+  return true;
+}
+
+function allowsCreditedName(consentChoice: unknown): boolean {
+  const norm = normalizeConsent(consentChoice);
+  if (!norm) return true;
+  return norm.includes("prenom") || norm.includes("initiales");
+}
 
 function getDisplayText(value: unknown): string | null {
   if (typeof value === "string") {
@@ -73,16 +98,11 @@ export default async function SpecialtyDetailPage({
     ...(canonical?.attributeScores ?? {}),
     ...(specialty.attributeScores ?? {}),
   };
-  const scoreSource =
-    "source" in specialty && specialty.source === "resident-survey"
-      ? "Basé sur des avis terrain"
-      : "Estimation initiale";
   const residentInterviewIds =
     "residentInterviewIds" in specialty
       ? specialty.residentInterviewIds ?? []
       : [];
   const faqIds = "faqIds" in specialty ? specialty.faqIds ?? [] : [];
-
   const approvedInterviews = interviews.filter((interview) => {
     const interviewSpecialtyId = interview.residentInfo?.specialtyId;
     return (
@@ -92,6 +112,16 @@ export default async function SpecialtyDetailPage({
         residentInterviewIds.includes(interview.id))
     );
   });
+  const approvedCount = approvedInterviews.length;
+  const publicTestimonials = approvedInterviews.filter((interview) =>
+    allowsPublicTestimonial(interview.subjectiveAnswers?.consentChoice),
+  );
+  const scoreSource =
+    approvedCount > 0
+      ? `Basé sur ${approvedCount} avis terrain`
+      : "source" in specialty && specialty.source === "resident-survey"
+        ? "Basé sur des avis terrain"
+        : "Estimation initiale";
 
   const relatedFaqs = faqs.filter((faq) => {
     const category = faq.category?.toLowerCase();
@@ -281,86 +311,110 @@ export default async function SpecialtyDetailPage({
             <h2 className="text-2xl font-semibold">
               Avis de résidents, assistants et spécialistes
             </h2>
-            {approvedInterviews.length === 0 ? (
+            {publicTestimonials.length === 0 ? (
               <p className="ui-card mt-4 p-5 text-sm leading-relaxed text-muted">
-                Nous recueillons actuellement des témoignages sur cette
-                spécialité.
+                {approvedCount > 0
+                  ? `${approvedCount} avis terrain ont déjà contribué aux notes de cette spécialité (statistiques uniquement).`
+                  : "Nous recueillons actuellement des témoignages sur cette spécialité."}
               </p>
             ) : (
               <div className="mt-5 grid gap-4 md:grid-cols-2">
-                {approvedInterviews.map((interview) => {
-                const info = interview.residentInfo;
-                const residentYear = info?.year
-                  ? /^r/i.test(info.year)
-                    ? info.year
-                    : `R${info.year}`
-                  : null;
-                const roleLabel =
-                  info?.role === "resident"
-                    ? residentYear ?? "Résident"
-                    : info?.role === "assistant"
+                {publicTestimonials.map((interview) => {
+                  const info = interview.residentInfo;
+                  const residentYear = info?.year
+                    ? /^r/i.test(info.year)
                       ? info.year
-                        ? `Assistant · ${info.year}`
-                        : "Assistant"
-                      : info?.role === "specialist"
+                      : `R${info.year}`
+                    : null;
+                  const roleLabel =
+                    info?.role === "resident"
+                      ? residentYear ?? "Résident"
+                      : info?.role === "assistant"
                         ? info.year
-                          ? `Spécialiste · ${info.year}`
-                          : "Spécialiste"
+                          ? `Assistant · ${info.year}`
+                          : "Assistant"
+                        : info?.role === "specialist"
+                          ? info.year
+                            ? `Spécialiste · ${info.year}`
+                            : "Spécialiste"
                           : info?.year
                             ? `Professionnel · ${info.year}`
                             : "Professionnel de santé";
-                const metadata = [roleLabel, info?.wilaya]
-                  .filter((part): part is string => Boolean(part))
-                  .join(" · ");
-                const answers = interview.subjectiveAnswers ?? {};
-                const rating = getDisplayText(answers.overallRating);
-                const details = [
-                  { key: "typicalDay", label: "Journée type" },
-                  { key: "pros", label: "Points forts" },
-                  { key: "cons", label: "Points faibles" },
-                  { key: "advice", label: "Conseil" },
-                ]
-                  .map((item) => ({
-                    ...item,
-                    text: getDisplayText(answers[item.key]),
-                  }))
-                  .filter(
-                    (item): item is typeof item & { text: string } =>
-                      item.text !== null,
-                  );
+                  const metadata = [roleLabel, info?.wilaya]
+                    .filter((part): part is string => Boolean(part))
+                    .join(" · ");
+                  const answers = interview.subjectiveAnswers ?? {};
+                  const showCreditedName =
+                    Boolean(info?.residentName) &&
+                    allowsCreditedName(answers.consentChoice);
+                  const rating = getDisplayText(answers.overallRating);
+                  const details = [
+                    { key: "typicalDay", label: "Journée type" },
+                    { key: "pros", label: "Points forts" },
+                    { key: "cons", label: "Points faibles" },
+                    { key: "advice", label: "Conseil" },
+                  ]
+                    .map((item) => ({
+                      ...item,
+                      text: getDisplayText(answers[item.key]),
+                    }))
+                    .filter(
+                      (item): item is typeof item & { text: string } =>
+                        item.text !== null,
+                    );
 
-                return (
-                  <article key={interview.id} className="ui-card p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold">{metadata}</p>
-                        {info?.residentName && (
-                          <p className="mt-1 text-sm text-muted">
-                            {info.residentName}
-                          </p>
-                        )}
+                  return (
+                    <article key={interview.id} className="ui-card p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="font-semibold">{metadata}</p>
+                          {showCreditedName && (
+                            <p className="mt-1 text-sm text-muted">
+                              {info.residentName}
+                            </p>
+                          )}
+                        </div>
+                        {rating && <span className="ui-chip">{rating} / 5</span>}
                       </div>
-                      {rating && <span className="ui-chip">{rating} / 5</span>}
-                    </div>
-                    {details.length > 0 && (
-                      <dl className="mt-4 space-y-3">
-                        {details.map((detail) => (
-                          <div key={detail.key}>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
-                              {detail.label}
-                            </dt>
-                            <dd className="mt-1 text-sm leading-relaxed">
-                              {detail.text}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                  </article>
-                );
+                      {details.length > 0 && (
+                        <dl className="mt-4 space-y-3">
+                          {details.map((detail) => (
+                            <div key={detail.key}>
+                              <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                                {detail.label}
+                              </dt>
+                              <dd className="mt-1 text-sm leading-relaxed">
+                                {detail.text}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
+                    </article>
+                  );
                 })}
               </div>
             )}
+
+            <div className="ui-card mt-5 flex flex-col gap-4 border-accent/25 bg-accent/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-base font-semibold">
+                  Vous êtes résident, assistant ou spécialiste ?
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">
+                  Partagez votre expérience terrain en {specialty.name} (5
+                  minutes, anonyme) pour aider les étudiants après le concours.
+                </p>
+              </div>
+              <a
+                href={RESIDENT_SURVEY_FORM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ui-button ui-button-primary min-h-12 shrink-0 justify-center"
+              >
+                Partager mon avis
+              </a>
+            </div>
           </section>
 
           {relatedFaqs.length > 0 && (
