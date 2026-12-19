@@ -26,10 +26,15 @@ function normalizeConsent(value: unknown): string {
     .trim();
 }
 
-function allowsPublicTestimonial(consentChoice: unknown): boolean {
-  const norm = normalizeConsent(consentChoice);
-  if (norm.startsWith("non")) return false;
-  return true;
+function isStrictAnonymous(consentChoice: unknown): boolean {
+  return normalizeConsent(consentChoice).startsWith("non");
+}
+
+function hasWrittenFeedback(answers?: Record<string, unknown>): boolean {
+  if (!answers) return false;
+  return ["typicalDay", "pros", "cons", "whoShouldAvoid", "advice"].some(
+    (key) => getDisplayText(answers[key]) !== null,
+  );
 }
 
 function allowsCreditedName(consentChoice: unknown): boolean {
@@ -114,7 +119,7 @@ export default async function SpecialtyDetailPage({
   });
   const approvedCount = approvedInterviews.length;
   const publicTestimonials = approvedInterviews.filter((interview) =>
-    allowsPublicTestimonial(interview.subjectiveAnswers?.consentChoice),
+    hasWrittenFeedback(interview.subjectiveAnswers),
   );
   const scoreSource =
     approvedCount > 0
@@ -314,7 +319,7 @@ export default async function SpecialtyDetailPage({
             {publicTestimonials.length === 0 ? (
               <p className="ui-card mt-4 p-5 text-sm leading-relaxed text-muted">
                 {approvedCount > 0
-                  ? `${approvedCount} avis terrain ont déjà contribué aux notes de cette spécialité (statistiques uniquement).`
+                  ? `${approvedCount} avis terrain ont déjà contribué aux notes de cette spécialité.`
                   : "Nous recueillons actuellement des témoignages sur cette spécialité."}
               </p>
             ) : (
@@ -329,15 +334,23 @@ export default async function SpecialtyDetailPage({
                         : info?.role === "specialist"
                           ? "Spécialiste"
                           : "Médecin";
+                  const answers = interview.subjectiveAnswers ?? {};
+                  const strictAnonymous = isStrictAnonymous(
+                    answers.consentChoice,
+                  );
                   const cleanWilaya = info?.wilaya
                     ? info.wilaya.replace(/^\d+\s*-\s*/, "").trim()
                     : null;
-                  const locationLabel = info?.hospital?.trim() || cleanWilaya;
-                  const metadata = [roleLabel, locationLabel]
-                    .filter((part): part is string => Boolean(part))
-                    .join(" · ");
-                  const answers = interview.subjectiveAnswers ?? {};
+                  const locationLabel = strictAnonymous
+                    ? null
+                    : info?.hospital?.trim() || cleanWilaya;
+                  const metadata = strictAnonymous
+                    ? `${roleLabel} · Anonyme`
+                    : [roleLabel, locationLabel]
+                        .filter((part): part is string => Boolean(part))
+                        .join(" · ");
                   const showCreditedName =
+                    !strictAnonymous &&
                     Boolean(info?.residentName) &&
                     allowsCreditedName(answers.consentChoice);
                   const creditedDoctorName =

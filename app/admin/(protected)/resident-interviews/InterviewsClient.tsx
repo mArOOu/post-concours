@@ -87,7 +87,7 @@ function getConsentBadge(consentChoice: unknown): {
 
   if (norm.startsWith("non")) {
     return {
-      label: "Stats uniquement",
+      label: "Anonyme (sans lieu)",
       className: "bg-slate-100 text-slate-700",
     };
   }
