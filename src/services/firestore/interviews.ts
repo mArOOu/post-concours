@@ -26,12 +26,19 @@ export interface ResidentInfo {
   gender?: string;
 }
 
+export interface InterviewOriginalSnapshot {
+  residentInfo: ResidentInfo;
+  subjectiveAnswers: Record<string, unknown>;
+  savedAt?: Timestamp | Date;
+}
+
 export interface ResidentInterviewRecord {
   id: string;
   residentInfo: ResidentInfo;
   objectiveAnswers: Record<string, unknown>;
   subjectiveAnswers: Record<string, unknown>;
   normalizedScores: Record<string, number>;
+  originalSnapshot?: InterviewOriginalSnapshot;
   approvalStatus: InterviewApprovalStatus;
   approvedBy?: string;
   approvedAt?: Timestamp;

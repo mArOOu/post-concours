@@ -1,9 +1,16 @@
+export type InterviewOriginalSnapshot = {
+  residentInfo: ResidentInfo;
+  subjectiveAnswers: Record<string, unknown>;
+  savedAt?: Date;
+};
+
 export type ResidentInterviewRecord = {
   id: string;
   residentInfo: ResidentInfo;
   objectiveAnswers: Record<string, unknown>;
   subjectiveAnswers: Record<string, unknown>;
   normalizedScores: Record<string, number>;
+  originalSnapshot?: InterviewOriginalSnapshot;
   approvalStatus: InterviewApprovalStatus;
   approvedBy?: string;
   approvedAt?: Date;

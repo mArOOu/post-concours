@@ -40,8 +40,19 @@ export async function updateInterviewAction(
 ) {
   const admin = await requireAdminSession();
   const previous = await getInterview(id);
+  const editsContent =
+    input.residentInfo !== undefined || input.subjectiveAnswers !== undefined;
   const payload: UpdateResidentInterviewInput = {
     ...input,
+    ...(previous && !previous.originalSnapshot && editsContent
+      ? {
+          originalSnapshot: {
+            residentInfo: previous.residentInfo,
+            subjectiveAnswers: previous.subjectiveAnswers,
+            savedAt: nowTimestamp(),
+          },
+        }
+      : {}),
     ...(input.approvalStatus === "approved"
       ? {
           approvedBy: admin.email ?? admin.uid,

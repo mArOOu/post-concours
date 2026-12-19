@@ -321,26 +321,19 @@ export default async function SpecialtyDetailPage({
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 {publicTestimonials.map((interview) => {
                   const info = interview.residentInfo;
-                  const residentYear = info?.year
-                    ? /^r/i.test(info.year)
-                      ? info.year
-                      : `R${info.year}`
-                    : null;
                   const roleLabel =
                     info?.role === "resident"
-                      ? residentYear ?? "Résident"
+                      ? "Résident"
                       : info?.role === "assistant"
-                        ? info.year
-                          ? `Assistant · ${info.year}`
-                          : "Assistant"
+                        ? "Assistant"
                         : info?.role === "specialist"
-                          ? info.year
-                            ? `Spécialiste · ${info.year}`
-                            : "Spécialiste"
-                          : info?.year
-                            ? `Professionnel · ${info.year}`
-                            : "Professionnel de santé";
-                  const metadata = [roleLabel, info?.wilaya]
+                          ? "Spécialiste"
+                          : "Médecin";
+                  const cleanWilaya = info?.wilaya
+                    ? info.wilaya.replace(/^\d+\s*-\s*/, "").trim()
+                    : null;
+                  const locationLabel = info?.hospital?.trim() || cleanWilaya;
+                  const metadata = [roleLabel, locationLabel]
                     .filter((part): part is string => Boolean(part))
                     .join(" · ");
                   const answers = interview.subjectiveAnswers ?? {};
@@ -352,6 +345,7 @@ export default async function SpecialtyDetailPage({
                     { key: "typicalDay", label: "Journée type" },
                     { key: "pros", label: "Points forts" },
                     { key: "cons", label: "Points faibles" },
+                    { key: "whoShouldAvoid", label: "Profil à éviter" },
                     { key: "advice", label: "Conseil" },
                   ]
                     .map((item) => ({

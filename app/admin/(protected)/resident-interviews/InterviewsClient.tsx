@@ -25,11 +25,26 @@ type ResidentInterviewRecord = {
   objectiveAnswers: Record<string, unknown>;
   subjectiveAnswers: Record<string, unknown>;
   normalizedScores: Record<string, number>;
+  originalSnapshot?: {
+    residentInfo: ResidentInterviewRecord["residentInfo"];
+    subjectiveAnswers: Record<string, unknown>;
+    savedAt?: Date;
+  };
   approvalStatus: "draft" | "pending-review" | "approved" | "rejected";
   approvedBy?: string;
   approvedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
+};
+
+type EditDraft = {
+  hospital: string;
+  wilaya: string;
+  typicalDay: string;
+  pros: string;
+  cons: string;
+  whoShouldAvoid: string;
+  advice: string;
 };
 
 const SPECIALTY_NAME_BY_ID = new Map(
@@ -106,6 +121,18 @@ function getText(value: unknown): string | null {
   return null;
 }
 
+function createEditDraft(iv: ResidentInterviewRecord): EditDraft {
+  return {
+    hospital: iv.residentInfo.hospital ?? "",
+    wilaya: iv.residentInfo.wilaya ?? "",
+    typicalDay: getText(iv.subjectiveAnswers?.typicalDay) ?? "",
+    pros: getText(iv.subjectiveAnswers?.pros) ?? "",
+    cons: getText(iv.subjectiveAnswers?.cons) ?? "",
+    whoShouldAvoid: getText(iv.subjectiveAnswers?.whoShouldAvoid) ?? "",
+    advice: getText(iv.subjectiveAnswers?.advice) ?? "",
+  };
+}
+
 export default function InterviewsClient({
   interviews,
 }: {
@@ -118,6 +145,8 @@ export default function InterviewsClient({
   const [search, setSearch] = useState("");
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
 
   const counts: Record<
     "all" | ResidentInterviewRecord["approvalStatus"],
@@ -181,6 +210,38 @@ export default function InterviewsClient({
   ) =>
     runAction(id, () => updateInterviewAction(id, { approvalStatus }));
 
+  const handleSaveEdit = async (
+    iv: ResidentInterviewRecord,
+    andApprove: boolean,
+  ) => {
+    if (!editDraft) return;
+    await runAction(iv.id, async () => {
+      const nextHospital = editDraft.hospital.trim();
+      const nextWilaya = editDraft.wilaya.trim();
+      const nextResidentInfo = {
+        ...iv.residentInfo,
+        hospital: nextHospital,
+        wilaya: nextWilaya,
+      };
+      const nextSubjectiveAnswers = {
+        ...iv.subjectiveAnswers,
+        typicalDay: editDraft.typicalDay.trim(),
+        pros: editDraft.pros.trim(),
+        cons: editDraft.cons.trim(),
+        whoShouldAvoid: editDraft.whoShouldAvoid.trim(),
+        advice: editDraft.advice.trim(),
+      };
+
+      await updateInterviewAction(iv.id, {
+        residentInfo: nextResidentInfo,
+        subjectiveAnswers: nextSubjectiveAnswers,
+        ...(andApprove ? { approvalStatus: "approved" as const } : {}),
+      });
+      setEditingId(null);
+      setEditDraft(null);
+    });
+  };
+
   const handleDelete = (id: string) => {
     if (!confirm("Supprimer définitivement cet avis ?")) return;
     void runAction(id, () => deleteInterviewAction(id));
@@ -193,8 +254,8 @@ export default function InterviewsClient({
           Avis de résidents, assistants et spécialistes
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Relisez chaque retour avant validation. La validation met
-          automatiquement à jour les notes moyennes de la spécialité.
+          Relisez et modifiez si besoin chaque retour avant validation. La
+          version originale est toujours conservée.
         </p>
       </div>
 
@@ -228,7 +289,7 @@ export default function InterviewsClient({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Rechercher spécialité, wilaya…"
+          placeholder="Rechercher spécialité, hôpital…"
           className="ui-input ml-auto h-10 w-full text-sm sm:w-64"
         />
       </div>
@@ -248,6 +309,7 @@ export default function InterviewsClient({
             const consent = getConsentBadge(iv.subjectiveAnswers?.consentChoice);
             const overallRating = getText(iv.subjectiveAnswers?.overallRating);
             const isBusy = busyIds.has(iv.id);
+            const isEditing = editingId === iv.id && editDraft !== null;
 
             const writtenSections = [
               { label: "Journée type", value: getText(iv.subjectiveAnswers?.typicalDay) },
@@ -260,6 +322,40 @@ export default function InterviewsClient({
               (item): item is { label: string; value: string } =>
                 item.value !== null,
             );
+
+            const originalSections = iv.originalSnapshot
+              ? [
+                  {
+                    label: "Hôpital original",
+                    value: getText(iv.originalSnapshot.residentInfo?.hospital),
+                  },
+                  {
+                    label: "Journée type (original)",
+                    value: getText(iv.originalSnapshot.subjectiveAnswers?.typicalDay),
+                  },
+                  {
+                    label: "Points forts (original)",
+                    value: getText(iv.originalSnapshot.subjectiveAnswers?.pros),
+                  },
+                  {
+                    label: "Points faibles (original)",
+                    value: getText(iv.originalSnapshot.subjectiveAnswers?.cons),
+                  },
+                  {
+                    label: "Profil à éviter (original)",
+                    value: getText(
+                      iv.originalSnapshot.subjectiveAnswers?.whoShouldAvoid,
+                    ),
+                  },
+                  {
+                    label: "Conseil (original)",
+                    value: getText(iv.originalSnapshot.subjectiveAnswers?.advice),
+                  },
+                ].filter(
+                  (item): item is { label: string; value: string } =>
+                    item.value !== null,
+                )
+              : [];
 
             return (
               <article
@@ -287,23 +383,44 @@ export default function InterviewsClient({
                           {overallRating} / 5
                         </span>
                       )}
+                      {iv.originalSnapshot && (
+                        <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-700">
+                          Normalisé
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
                       <span>{getRoleLabel(r.role)}</span>
-                      {r.year && <span>{r.year}</span>}
+                      {r.hospital && <span className="font-medium text-foreground/80">{r.hospital}</span>}
                       {r.wilaya && <span>{r.wilaya}</span>}
-                      {r.hospital && <span>{r.hospital}</span>}
+                      {r.year && <span className="text-xs">(Interne : {r.year})</span>}
                       {r.residentName && <span>Crédit : {r.residentName}</span>}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        if (isEditing) {
+                          setEditingId(null);
+                          setEditDraft(null);
+                        } else {
+                          setEditingId(iv.id);
+                          setEditDraft(createEditDraft(iv));
+                        }
+                      }}
+                      className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs disabled:opacity-50"
+                    >
+                      {isEditing ? "Fermer" : "Éditer"}
+                    </button>
                     {iv.approvalStatus !== "approved" && (
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => handleStatusChange(iv.id, "approved")}
+                        onClick={() => void handleStatusChange(iv.id, "approved")}
                         className="ui-button ui-button-primary min-h-9 px-4 py-1.5 text-xs disabled:opacity-50"
                       >
                         {isBusy ? "..." : "Valider"}
@@ -313,7 +430,7 @@ export default function InterviewsClient({
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => handleStatusChange(iv.id, "rejected")}
+                        onClick={() => void handleStatusChange(iv.id, "rejected")}
                         className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs text-red-600 disabled:opacity-50"
                       >
                         Rejeter
@@ -324,7 +441,7 @@ export default function InterviewsClient({
                         type="button"
                         disabled={isBusy}
                         onClick={() =>
-                          handleStatusChange(iv.id, "pending-review")
+                          void handleStatusChange(iv.id, "pending-review")
                         }
                         className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs disabled:opacity-50"
                       >
@@ -341,6 +458,156 @@ export default function InterviewsClient({
                     </button>
                   </div>
                 </div>
+
+                {isEditing && editDraft && (
+                  <div className="mt-4 space-y-3 rounded-lg border border-accent/30 bg-background/80 p-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-muted">
+                          Hôpital / CHU
+                        </span>
+                        <input
+                          type="text"
+                          value={editDraft.hospital}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              hospital: e.target.value,
+                            })
+                          }
+                          className="ui-input h-10 text-sm"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium text-muted">
+                          Wilaya
+                        </span>
+                        <input
+                          type="text"
+                          value={editDraft.wilaya}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              wilaya: e.target.value,
+                            })
+                          }
+                          className="ui-input h-10 text-sm"
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block space-y-1">
+                      <span className="text-xs font-medium text-muted">
+                        Journée type
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={editDraft.typicalDay}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            typicalDay: e.target.value,
+                          })
+                        }
+                        className="ui-textarea text-sm"
+                      />
+                    </label>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium text-muted">
+                          Points forts
+                        </span>
+                        <textarea
+                          rows={3}
+                          value={editDraft.pros}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, pros: e.target.value })
+                          }
+                          className="ui-textarea text-sm"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium text-muted">
+                          Points faibles
+                        </span>
+                        <textarea
+                          rows={3}
+                          value={editDraft.cons}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, cons: e.target.value })
+                          }
+                          className="ui-textarea text-sm"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium text-muted">
+                          Profil à éviter
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={editDraft.whoShouldAvoid}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              whoShouldAvoid: e.target.value,
+                            })
+                          }
+                          className="ui-textarea text-sm"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-medium text-muted">
+                          Conseil
+                        </span>
+                        <textarea
+                          rows={2}
+                          value={editDraft.advice}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              advice: e.target.value,
+                            })
+                          }
+                          className="ui-textarea text-sm"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleSaveEdit(iv, false)}
+                        className="ui-button ui-button-secondary min-h-9 px-4 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        Enregistrer
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleSaveEdit(iv, true)}
+                        className="ui-button ui-button-primary min-h-9 px-4 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        Enregistrer &amp; Valider
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditDraft(null);
+                        }}
+                        className="ui-button ui-button-ghost min-h-9 px-3 py-1.5 text-xs"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <details className="mt-4 rounded-lg border border-border/40 bg-white/40 p-3">
                   <summary className="cursor-pointer text-sm font-medium">
@@ -377,6 +644,26 @@ export default function InterviewsClient({
                         </div>
                       ))}
                     </div>
+
+                    {originalSections.length > 0 && (
+                      <details className="rounded-lg border border-border/40 bg-slate-50/70 p-3">
+                        <summary className="cursor-pointer text-xs font-semibold text-muted">
+                          Voir le texte original
+                        </summary>
+                        <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                          {originalSections.map((section) => (
+                            <div key={section.label}>
+                              <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                                {section.label}
+                              </dt>
+                              <dd className="mt-1 whitespace-pre-line text-xs text-muted">
+                                {section.value}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
+                    )}
                   </div>
                 </details>
               </article>
