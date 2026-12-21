@@ -218,18 +218,41 @@ async function recalculateSpecialtyAggregates(dryRun: boolean) {
   }
 }
 
+const LEGACY_SPECIALTY_SLUG_ALIASES: Record<string, string[]> = {
+  "chirurgie-viscerale": ["chirurgie-digestive"],
+  oncologie: ["carcinologie-medicale"],
+  "chirurgie-cardiovasculaire": ["chirurgie-thoracique-cv"],
+};
+
+function computeFormDocId(
+  timestampRaw: string,
+  idx: number,
+  specialtyId: string,
+  role: ResidentRole,
+  wilaya: string,
+  pros: unknown,
+): string {
+  const hashInput = `${timestampRaw || idx}|${specialtyId}|${role}|${wilaya}|${pros}`;
+  return `form-${createHash("sha256").update(hashInput).digest("hex").slice(0, 16)}`;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const flagSet = new Set(args.map((a) => a.toLowerCase()));
   const approve = flagSet.has("--approve") || flagSet.has("approve");
   const dryRun = flagSet.has("--dry-run") || flagSet.has("dry-run");
+  const overwrite = flagSet.has("--overwrite") || flagSet.has("overwrite");
   const csvArg = args.find(
-    (a) => !a.startsWith("--") && a.toLowerCase() !== "approve" && a.toLowerCase() !== "dry-run",
+    (a) =>
+      !a.startsWith("--") &&
+      a.toLowerCase() !== "approve" &&
+      a.toLowerCase() !== "dry-run" &&
+      a.toLowerCase() !== "overwrite",
   );
 
   if (!csvArg) {
     console.error(
-      "Usage: npm run import:form -- <path-to-csv> [--approve] [--dry-run]",
+      "Usage: npm run import:form -- <path-to-csv> [--approve] [--dry-run] [--overwrite]",
     );
     process.exit(1);
   }
@@ -249,6 +272,7 @@ async function main() {
 
   let imported = 0;
   let updated = 0;
+  let skippedExisting = 0;
   let skipped = 0;
 
   for (let idx = 0; idx < dataRows.length; idx += 1) {
@@ -324,8 +348,14 @@ async function main() {
       consentChoice: consentRaw,
     };
 
-    const hashInput = `${timestampRaw || idx}|${specialtyId}|${role}|${wilaya}|${subjectiveAnswers.pros}`;
-    const docId = `form-${createHash("sha256").update(hashInput).digest("hex").slice(0, 16)}`;
+    const docId = computeFormDocId(
+      timestampRaw,
+      idx,
+      specialtyId,
+      role,
+      wilaya,
+      subjectiveAnswers.pros,
+    );
 
     const residentInfo = {
       specialtyId,
@@ -345,9 +375,33 @@ async function main() {
       continue;
     }
 
-    const existing = await getInterview(docId);
+    let existing = await getInterview(docId);
+    let existingId = docId;
+    if (!existing) {
+      for (const legacySlug of LEGACY_SPECIALTY_SLUG_ALIASES[specialtyId] ?? []) {
+        const legacyDocId = computeFormDocId(
+          timestampRaw,
+          idx,
+          legacySlug,
+          role,
+          wilaya,
+          subjectiveAnswers.pros,
+        );
+        const legacyMatch = await getInterview(legacyDocId);
+        if (legacyMatch) {
+          existing = legacyMatch;
+          existingId = legacyDocId;
+          break;
+        }
+      }
+    }
+
     if (existing) {
-      await updateInterview(docId, {
+      if (!overwrite) {
+        skippedExisting += 1;
+        continue;
+      }
+      await updateInterview(existingId, {
         residentInfo,
         objectiveAnswers,
         subjectiveAnswers,
@@ -373,7 +427,7 @@ async function main() {
   await recalculateSpecialtyAggregates(dryRun);
 
   console.log(
-    `Import complete${dryRun ? " (dry-run)" : ""}: ${imported} created, ${updated} updated, ${skipped} skipped.`,
+    `Import complete${dryRun ? " (dry-run)" : ""}: ${imported} created, ${updated} updated, ${skippedExisting} existing untouched, ${skipped} skipped.`,
   );
 }
 
