@@ -352,7 +352,8 @@ export default async function SpecialtyDetailPage({
                   const showCreditedName =
                     !strictAnonymous &&
                     Boolean(info?.residentName) &&
-                    allowsCreditedName(answers.consentChoice);
+                    (allowsCreditedName(answers.consentChoice) ||
+                      info?.creditApproved === true);
                   const creditedDoctorName =
                     showCreditedName && info?.residentName
                       ? /^dr\.?\s/i.test(info.residentName.trim())

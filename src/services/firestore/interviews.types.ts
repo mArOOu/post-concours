@@ -24,6 +24,7 @@ export type ResidentInfo = {
   specialtyId: string;
   role?: ResidentRole;
   residentName?: string;
+  creditApproved?: boolean;
   hospital?: string;
   wilaya?: string;
   year?: string;

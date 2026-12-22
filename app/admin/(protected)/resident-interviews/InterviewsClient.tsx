@@ -17,6 +17,7 @@ type ResidentInterviewRecord = {
     specialtyId: string;
     role?: "resident" | "assistant" | "specialist";
     residentName?: string;
+    creditApproved?: boolean;
     hospital?: string;
     wilaya?: string;
     year?: string;
@@ -72,7 +73,10 @@ const STATUS_BADGE_STYLES: Record<
   draft: "bg-muted/20 text-muted",
 };
 
-function getConsentBadge(consentChoice: unknown): {
+function getConsentBadge(
+  consentChoice: unknown,
+  creditApproved?: boolean,
+): {
   label: string;
   className: string;
 } {
@@ -91,7 +95,11 @@ function getConsentBadge(consentChoice: unknown): {
       className: "bg-slate-100 text-slate-700",
     };
   }
-  if (norm.includes("prenom") || norm.includes("initiales")) {
+  if (
+    creditApproved === true ||
+    norm.includes("prenom") ||
+    norm.includes("initiales")
+  ) {
     return {
       label: "Public crédité",
       className: "bg-blue-50 text-blue-700",
@@ -306,7 +314,10 @@ export default function InterviewsClient({
             const r = iv.residentInfo;
             const specialtyName =
               SPECIALTY_NAME_BY_ID.get(r.specialtyId) ?? r.specialtyId;
-            const consent = getConsentBadge(iv.subjectiveAnswers?.consentChoice);
+            const consent = getConsentBadge(
+              iv.subjectiveAnswers?.consentChoice,
+              r.creditApproved,
+            );
             const overallRating = getText(iv.subjectiveAnswers?.overallRating);
             const isBusy = busyIds.has(iv.id);
             const isEditing = editingId === iv.id && editDraft !== null;
