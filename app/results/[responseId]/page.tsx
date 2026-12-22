@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CopyResultsLinkButton from "./CopyResultsLinkButton";
+import DeleteResponseButton from "./DeleteResponseButton";
 import PublicShell from "@/src/components/layout/PublicShell";
 import { CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
 import { getResponse } from "@/src/services/firestore/responses";
@@ -337,6 +338,8 @@ export default async function ResultsPage({
                   </ol>
                 </details>
               )}
+
+              <DeleteResponseButton responseId={responseId} />
             </>
           )}
         </section>
