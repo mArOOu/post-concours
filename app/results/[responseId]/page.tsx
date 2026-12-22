@@ -5,11 +5,9 @@ import { CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
 import { getResponse } from "@/src/services/firestore/responses";
 import { computeScoresWithQuestions } from "@/src/services/firestore/scoring";
 import { listQuestions } from "@/src/services/firestore/questions";
-import {
-  getActiveScoringModel,
-  listAttributeDefinitions,
-} from "@/src/services/firestore/settings";
+import { getActiveScoringModel, listAttributeDefinitions } from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
+import { getMatchTier, getMatchTierBadgeClass } from "@/src/utils/matchLabels";
 
 function formatScore(score: number): string {
   return Number.isInteger(score) ? String(score) : score.toFixed(1);
@@ -150,12 +148,22 @@ export default async function ResultsPage({
                 Les spécialités qui vous correspondent le mieux
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-                Basé sur vos réponses. Plus le score est élevé, plus la
-                spécialité correspond à vos critères.
+                Basé sur vos réponses. Les spécialités sont classées par niveau
+                d&apos;affinité avec vos critères.
               </p>
 
+              <div className="mt-5 rounded-xl border border-accent/25 bg-accent/5 p-4 text-sm leading-relaxed text-foreground/90">
+                <strong className="font-semibold">Version bêta :</strong> un
+                outil d&apos;orientation construit avec des avis de résidents,
+                assistants et spécialistes algériens. Ce n&apos;est pas un
+                verdict — lisez les fiches et parlez à vos aînés avant de
+                choisir.
+              </div>
+
               <section className="mt-8 space-y-4" aria-label="Vos trois premiers choix">
-                {featuredResults.map((result, index) => (
+                {featuredResults.map((result, index) => {
+                  const tier = getMatchTier(result.matchScore);
+                  return (
                   <article
                     key={result.specialtyId}
                     className={`ui-card p-5 sm:p-6 ${
@@ -179,12 +187,17 @@ export default async function ResultsPage({
                           </Link>
                         </div>
                       </div>
-                      <span
-                        className="ui-score-badge"
-                        aria-label={`Correspondance : ${result.matchScore} %`}
-                      >
-                        {result.matchScore}%
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span
+                          className={`ui-score-badge border text-sm font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
+                          aria-label={`${tier.label} (${result.matchScore} %)`}
+                        >
+                          {tier.label}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {result.matchScore} %
+                        </span>
+                      </div>
                     </div>
 
                     <div className="mt-4 space-y-4">
@@ -248,7 +261,8 @@ export default async function ResultsPage({
                       Comparer
                     </Link>
                   </article>
-                ))}
+                  );
+                })}
               </section>
 
               {otherResults.length > 0 && (
@@ -257,7 +271,9 @@ export default async function ResultsPage({
                     Voir les autres spécialités ({otherResults.length})
                   </summary>
                   <ol className="mt-2 divide-y divide-border">
-                    {otherResults.map((result, index) => (
+                    {otherResults.map((result, index) => {
+                      const tier = getMatchTier(result.matchScore);
+                      return (
                       <li
                         key={result.specialtyId}
                         className="flex flex-wrap items-center gap-3 py-3"
@@ -271,11 +287,20 @@ export default async function ResultsPage({
                         >
                           {result.specialtyName}
                         </Link>
-                        <span className="ui-score-badge">
-                          {result.matchScore}%
-                        </span>
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span
+                            className={`ui-score-badge border text-xs font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
+                            aria-label={`${tier.label} (${result.matchScore} %)`}
+                          >
+                            {tier.label}
+                          </span>
+                          <span className="text-xs text-muted">
+                            {result.matchScore} %
+                          </span>
+                        </div>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ol>
                 </details>
               )}

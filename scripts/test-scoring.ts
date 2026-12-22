@@ -5,6 +5,7 @@ import {
   computeWeightedAttributeScores,
   getRespondentWeight,
 } from "../src/utils/respondentWeights";
+import { getMatchTier } from "../src/utils/matchLabels";
 
 const oneAttributeModel = { weights: { lifestyle: 1 } };
 const lifestyleSpecialty = {
@@ -136,5 +137,12 @@ const weightedScores = computeWeightedAttributeScores([
   { residentInfo: { specialtyId: "radiologie", role: "resident", year: "R5" }, normalizedScores: { lifestyle: 5 } },
 ]);
 assert.ok(weightedScores.lifestyle > 3, `Expected R5 to pull average above 3, got ${weightedScores.lifestyle}`);
+
+// Match tier boundary checks
+assert.deepEqual(getMatchTier(80), { label: "Très bonne affinité", tone: "strong" });
+assert.deepEqual(getMatchTier(79.9), { label: "Bonne affinité", tone: "good" });
+assert.deepEqual(getMatchTier(65), { label: "Bonne affinité", tone: "good" });
+assert.deepEqual(getMatchTier(50), { label: "Affinité moyenne", tone: "medium" });
+assert.deepEqual(getMatchTier(49), { label: "Peu adaptée", tone: "low" });
 
 console.log("Tous les tests du calcul ont réussi.");
