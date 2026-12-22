@@ -45,6 +45,10 @@ export default async function ComparePage({
       residency: specialty.residency,
       pros: specialty.pros ?? [],
       cons: specialty.cons ?? [],
+      reviewCount:
+        "residentInterviewIds" in specialty
+          ? specialty.residentInterviewIds?.length ?? 0
+          : 0,
       attributeScores: {
         ...(canonical?.attributeScores ?? {}),
         ...(specialty.attributeScores ?? {}),

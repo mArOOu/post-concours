@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
+import {
+  getEvidenceBadgeClass,
+  getEvidenceLevel,
+} from "@/src/utils/evidence";
 import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
 type CompareSpecialty = {
@@ -15,6 +19,7 @@ type CompareSpecialty = {
   residency: string;
   pros: string[];
   cons: string[];
+  reviewCount?: number;
   attributeScores?: Record<string, number>;
 };
 
@@ -175,7 +180,9 @@ export default function CompareClient({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {[left, right].map((specialty) => (
+        {[left, right].map((specialty) => {
+          const evidence = getEvidenceLevel(specialty.reviewCount ?? 0);
+          return (
           <section key={specialty.id} className="ui-card p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -185,6 +192,11 @@ export default function CompareClient({
                 <h2 className="mt-2 text-2xl font-semibold">
                   {specialty.name}
                 </h2>
+                <span
+                  className={`mt-2 inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getEvidenceBadgeClass(evidence.tone)}`}
+                >
+                  {evidence.label} · {evidence.countLabel}
+                </span>
               </div>
               <Link
                 href={`/specialties/${specialty.slug}`}
@@ -197,7 +209,8 @@ export default function CompareClient({
               {specialty.overview}
             </p>
           </section>
-        ))}
+          );
+        })}
       </div>
 
       <section

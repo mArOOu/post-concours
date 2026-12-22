@@ -8,6 +8,10 @@ import { listQuestions } from "@/src/services/firestore/questions";
 import { getActiveScoringModel, listAttributeDefinitions } from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 import { getMatchTier, getMatchTierBadgeClass } from "@/src/utils/matchLabels";
+import {
+  getEvidenceBadgeClass,
+  getEvidenceLevel,
+} from "@/src/utils/evidence";
 
 function formatScore(score: number): string {
   return Number.isInteger(score) ? String(score) : score.toFixed(1);
@@ -25,6 +29,7 @@ export default async function ResultsPage({
   let attributeLabelMap: Record<string, string> = Object.fromEntries(
     CANONICAL_ATTRIBUTES.map((attribute) => [attribute.id, attribute.name]),
   );
+  const reviewCountBySlug = new Map<string, number>();
 
   try {
     const response = await getResponse(responseId);
@@ -58,6 +63,12 @@ export default async function ResultsPage({
       if (!scoringModel) {
         error = "Les résultats ne peuvent pas être calculés pour le moment.";
       } else {
+        for (const specialty of specialties) {
+          if (specialty.active === false) continue;
+          const count = specialty.residentInterviewIds?.length ?? 0;
+          reviewCountBySlug.set(specialty.slug, count);
+          reviewCountBySlug.set(specialty.id, count);
+        }
         results = computeScoresWithQuestions(
           response.answers,
           scoringModel,
@@ -163,6 +174,11 @@ export default async function ResultsPage({
               <section className="mt-8 space-y-4" aria-label="Vos trois premiers choix">
                 {featuredResults.map((result, index) => {
                   const tier = getMatchTier(result.matchScore);
+                  const evidence = getEvidenceLevel(
+                    reviewCountBySlug.get(result.specialtySlug) ??
+                      reviewCountBySlug.get(result.specialtyId) ??
+                      0,
+                  );
                   return (
                   <article
                     key={result.specialtyId}
@@ -179,6 +195,13 @@ export default async function ResultsPage({
                           <h2 className="text-xl font-semibold sm:text-2xl">
                             {result.specialtyName}
                           </h2>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getEvidenceBadgeClass(evidence.tone)}`}
+                            >
+                              {evidence.label} · {evidence.countLabel}
+                            </span>
+                          </div>
                           <Link
                             href={`/specialties/${result.specialtySlug}`}
                             className="mt-1 inline-flex min-h-12 items-center text-sm font-medium text-accent hover:underline"
@@ -273,6 +296,11 @@ export default async function ResultsPage({
                   <ol className="mt-2 divide-y divide-border">
                     {otherResults.map((result, index) => {
                       const tier = getMatchTier(result.matchScore);
+                      const evidence = getEvidenceLevel(
+                        reviewCountBySlug.get(result.specialtySlug) ??
+                          reviewCountBySlug.get(result.specialtyId) ??
+                          0,
+                      );
                       return (
                       <li
                         key={result.specialtyId}
@@ -281,12 +309,17 @@ export default async function ResultsPage({
                         <span className="w-10 shrink-0 text-sm font-semibold text-muted">
                           #{index + 4}
                         </span>
-                        <Link
-                          href={`/specialties/${result.specialtySlug}`}
-                          className="min-h-12 min-w-0 flex-1 content-center font-medium hover:text-accent"
-                        >
-                          {result.specialtyName}
-                        </Link>
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/specialties/${result.specialtySlug}`}
+                            className="inline-flex min-h-10 items-center font-medium hover:text-accent"
+                          >
+                            {result.specialtyName}
+                          </Link>
+                          <p className="text-xs text-muted">
+                            {evidence.label} · {evidence.countLabel}
+                          </p>
+                        </div>
                         <div className="flex flex-col items-end gap-0.5">
                           <span
                             className={`ui-score-badge border text-xs font-semibold ${getMatchTierBadgeClass(tier.tone)}`}

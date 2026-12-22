@@ -13,6 +13,10 @@ import {
   getSpecialtyBySlug,
   type SpecialtyRecord,
 } from "@/src/services/firestore/specialties";
+import {
+  getEvidenceBadgeClass,
+  getEvidenceLevel,
+} from "@/src/utils/evidence";
 import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
 export const revalidate = 60;
@@ -121,6 +125,7 @@ export default async function SpecialtyDetailPage({
   const publicTestimonials = approvedInterviews.filter((interview) =>
     hasWrittenFeedback(interview.subjectiveAnswers),
   );
+  const evidence = getEvidenceLevel(approvedCount);
   const scoreSource =
     approvedCount > 0
       ? `Basé sur ${approvedCount} avis terrain`
@@ -264,7 +269,16 @@ export default async function SpecialtyDetailPage({
                   Repères indicatifs sur une échelle de 1 à 5.
                 </p>
               </div>
-              <span className="ui-chip">{scoreSource}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="ui-chip">{scoreSource}</span>
+                {approvedCount > 0 && (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${getEvidenceBadgeClass(evidence.tone)}`}
+                  >
+                    {evidence.label}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="mt-5 grid gap-x-8 gap-y-5 md:grid-cols-2">
