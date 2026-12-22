@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
 import {
   getEvidenceBadgeClass,
@@ -59,15 +59,14 @@ function score(specialty: CompareSpecialty, attribute: string) {
 export default function CompareClient({
   specialties,
   attributes,
-  initialLeftSlug,
-  initialRightSlug,
 }: {
   specialties: CompareSpecialty[];
   attributes: CompareAttribute[];
-  initialLeftSlug?: string;
-  initialRightSlug?: string;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialLeftSlug = searchParams.get("left") ?? undefined;
+  const initialRightSlug = searchParams.get("right") ?? undefined;
   const [leftId, setLeftId] = useState(
     () =>
       findSpecialty(specialties, initialLeftSlug)?.id ??

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/auth/session";
+import { revalidatePublicPages } from "@/src/utils/revalidatePublic";
 import { recalculateSpecialtyProfile } from "@/src/services/firestore/interviewAggregation";
 import {
   createInterview,
@@ -17,11 +18,7 @@ function revalidateInterviewPaths(specialtyId?: string) {
   revalidatePath("/admin");
   revalidatePath("/admin/resident-interviews");
   revalidatePath("/admin/specialty-profiles");
-  revalidatePath("/specialties");
-  revalidatePath("/compare");
-  if (specialtyId) {
-    revalidatePath(`/specialties/${specialtyId}`);
-  }
+  revalidatePublicPages(specialtyId);
 }
 
 export async function createInterviewAction(input: CreateResidentInterviewInput) {

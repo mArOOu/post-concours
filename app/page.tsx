@@ -4,7 +4,7 @@ import { ALGERIAN_SPECIALTIES } from "@/src/constants/medmatchData";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 const preferredSlugs = [
   "cardiologie",

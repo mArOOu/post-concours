@@ -3,7 +3,7 @@ import { listSpecialties } from "@/src/services/firestore/specialties";
 import { ALGERIAN_SPECIALTIES } from "@/src/constants/medmatchData";
 import SpecialtiesExplorerClient from "./SpecialtiesExplorerClient";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export default async function SpecialtiesPage() {
   let specialties: Awaited<ReturnType<typeof listSpecialties>> = [];

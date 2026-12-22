@@ -6,7 +6,7 @@ import {
   type ContributorType,
 } from "@/src/services/firestore/contributors";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 const CONTRIBUTION_LABELS: Record<ContributorType, string> = {
   "story-share": "Partage en story",

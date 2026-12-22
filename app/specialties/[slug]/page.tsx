@@ -19,7 +19,7 @@ import {
 } from "@/src/utils/evidence";
 import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 function normalizeConsent(value: unknown): string {
   if (typeof value !== "string") return "";
