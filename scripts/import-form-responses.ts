@@ -105,6 +105,18 @@ function parseScore(raw: string): number | null {
   return Math.round(num * 100) / 100;
 }
 
+function looksLikeInitials(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 8) return false;
+  if (["non", "oui"].includes(trimmed.toLowerCase())) return false;
+  return /^[A-Za-zÀ-ÿ](\.?\s?[A-Za-zÀ-ÿ]){1,3}\.?$/.test(trimmed);
+}
+
+function formatInitials(value: string): string {
+  const upper = value.trim().toUpperCase();
+  return upper.endsWith(".") ? upper : `${upper}.`;
+}
+
 function resolveRole(rawStatus: string): ResidentRole {
   const norm = normalizeHeader(rawStatus);
   if (norm.includes("assistant")) return "assistant";
@@ -307,12 +319,18 @@ async function main() {
       "autorisez-vous la publication",
       "temoignage anonymise",
     ]);
+    const consentNorm = normalizeHeader(consentRaw);
+    const creditFieldRaw = getColumn(rowMap, ["prenom ou initiales"]);
+    const isStrictAnonymous = consentNorm.startsWith("non");
     const allowCredit =
-      normalizeHeader(consentRaw).includes("prenom") ||
-      normalizeHeader(consentRaw).includes("initiales");
+      consentNorm.includes("prenom") || consentNorm.includes("initiales");
+    const autoInitialsCredit =
+      !allowCredit && !isStrictAnonymous && looksLikeInitials(creditFieldRaw);
     const creditedName = allowCredit
-      ? getColumn(rowMap, ["prenom ou initiales"])
-      : "";
+      ? creditFieldRaw
+      : autoInitialsCredit
+        ? formatInitials(creditFieldRaw)
+        : "";
 
     const normalizedScores: Record<string, number> = {};
     for (const attr of CANONICAL_ATTRIBUTES) {
@@ -335,6 +353,7 @@ async function main() {
       practiceSector: getColumn(rowMap, ["secteur d'exercice principal"]),
       fellowshipAbroadNeed: getColumn(rowMap, ["fellowship a l'etranger"]),
       dominantActivities: getColumn(rowMap, ["activites dominantes"]),
+      ...(creditFieldRaw ? { creditFieldRaw } : {}),
     };
 
     const subjectiveAnswers: Record<string, unknown> = {
@@ -365,6 +384,7 @@ async function main() {
       ...(year ? { year } : {}),
       ...(gender ? { gender } : {}),
       ...(creditedName ? { residentName: creditedName } : {}),
+      ...(autoInitialsCredit ? { creditApproved: true } : {}),
     };
 
     if (dryRun) {

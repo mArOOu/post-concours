@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/auth/session";
+import { revalidatePublicPages } from "@/src/utils/revalidatePublic";
 import {
   createContributor,
   deleteContributor,
@@ -34,7 +35,7 @@ function sanitizeProfileUrl(raw?: string): string | undefined {
 
 function revalidateContributorPaths() {
   revalidatePath("/admin/contributors");
-  revalidatePath("/about");
+  revalidatePublicPages();
 }
 
 export async function createContributorAction(input: {

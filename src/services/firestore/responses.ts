@@ -71,3 +71,13 @@ export async function updateResponse(id: string, updates: Partial<ResponseRecord
   await responsesCollection.doc(id).set(updated);
   return updated;
 }
+
+export async function deleteResponse(id: string): Promise<boolean> {
+  const docRef = responsesCollection.doc(id);
+  const snapshot = await docRef.get();
+  if (!snapshot.exists) {
+    return false;
+  }
+  await docRef.delete();
+  return true;
+}

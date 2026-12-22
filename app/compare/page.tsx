@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import CompareClient from "./CompareClient";
 import PublicShell from "@/src/components/layout/PublicShell";
 import {
@@ -7,12 +8,9 @@ import {
 import { listAttributeDefinitions } from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 
-export default async function ComparePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ left?: string; right?: string }>;
-}) {
-  const { left, right } = await searchParams;
+export const revalidate = 3600;
+
+export default async function ComparePage() {
 
   const [specialties, attributeDefinitions] = await Promise.all([
     listSpecialties().catch((error: unknown) => {
@@ -45,6 +43,10 @@ export default async function ComparePage({
       residency: specialty.residency,
       pros: specialty.pros ?? [],
       cons: specialty.cons ?? [],
+      reviewCount:
+        "residentInterviewIds" in specialty
+          ? specialty.residentInterviewIds?.length ?? 0
+          : 0,
       attributeScores: {
         ...(canonical?.attributeScores ?? {}),
         ...(specialty.attributeScores ?? {}),
@@ -80,12 +82,18 @@ export default async function ComparePage({
             revenus, installation en privé, débouchés et qualité de la
             formation.
           </p>
-          <CompareClient
-            specialties={compareSpecialties}
-            attributes={attributes}
-            initialLeftSlug={left}
-            initialRightSlug={right}
-          />
+          <Suspense
+            fallback={
+              <div className="ui-card mt-8 p-6 text-center text-sm text-muted">
+                Chargement du comparateur…
+              </div>
+            }
+          >
+            <CompareClient
+              specialties={compareSpecialties}
+              attributes={attributes}
+            />
+          </Suspense>
         </section>
       </main>
     </PublicShell>

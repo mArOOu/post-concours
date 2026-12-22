@@ -1,15 +1,18 @@
 import Link from "next/link";
 import CopyResultsLinkButton from "./CopyResultsLinkButton";
+import DeleteResponseButton from "./DeleteResponseButton";
 import PublicShell from "@/src/components/layout/PublicShell";
 import { CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
 import { getResponse } from "@/src/services/firestore/responses";
 import { computeScoresWithQuestions } from "@/src/services/firestore/scoring";
 import { listQuestions } from "@/src/services/firestore/questions";
-import {
-  getActiveScoringModel,
-  listAttributeDefinitions,
-} from "@/src/services/firestore/settings";
+import { getActiveScoringModel, listAttributeDefinitions } from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
+import { getMatchTier, getMatchTierBadgeClass } from "@/src/utils/matchLabels";
+import {
+  getEvidenceBadgeClass,
+  getEvidenceLevel,
+} from "@/src/utils/evidence";
 
 function formatScore(score: number): string {
   return Number.isInteger(score) ? String(score) : score.toFixed(1);
@@ -27,6 +30,7 @@ export default async function ResultsPage({
   let attributeLabelMap: Record<string, string> = Object.fromEntries(
     CANONICAL_ATTRIBUTES.map((attribute) => [attribute.id, attribute.name]),
   );
+  const reviewCountBySlug = new Map<string, number>();
 
   try {
     const response = await getResponse(responseId);
@@ -60,6 +64,12 @@ export default async function ResultsPage({
       if (!scoringModel) {
         error = "Les résultats ne peuvent pas être calculés pour le moment.";
       } else {
+        for (const specialty of specialties) {
+          if (specialty.active === false) continue;
+          const count = specialty.residentInterviewIds?.length ?? 0;
+          reviewCountBySlug.set(specialty.slug, count);
+          reviewCountBySlug.set(specialty.id, count);
+        }
         results = computeScoresWithQuestions(
           response.answers,
           scoringModel,
@@ -150,12 +160,27 @@ export default async function ResultsPage({
                 Les spécialités qui vous correspondent le mieux
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-                Basé sur vos réponses. Plus le score est élevé, plus la
-                spécialité correspond à vos critères.
+                Basé sur vos réponses. Les spécialités sont classées par niveau
+                d&apos;affinité avec vos critères.
               </p>
 
+              <div className="mt-5 rounded-xl border border-accent/25 bg-accent/5 p-4 text-sm leading-relaxed text-foreground/90">
+                <strong className="font-semibold">Version bêta :</strong> un
+                outil d&apos;orientation construit avec des avis de résidents,
+                assistants et spécialistes algériens. Ce n&apos;est pas un
+                verdict — lisez les fiches et parlez à vos aînés avant de
+                choisir.
+              </div>
+
               <section className="mt-8 space-y-4" aria-label="Vos trois premiers choix">
-                {featuredResults.map((result, index) => (
+                {featuredResults.map((result, index) => {
+                  const tier = getMatchTier(result.matchScore);
+                  const evidence = getEvidenceLevel(
+                    reviewCountBySlug.get(result.specialtySlug) ??
+                      reviewCountBySlug.get(result.specialtyId) ??
+                      0,
+                  );
+                  return (
                   <article
                     key={result.specialtyId}
                     className={`ui-card p-5 sm:p-6 ${
@@ -171,6 +196,13 @@ export default async function ResultsPage({
                           <h2 className="text-xl font-semibold sm:text-2xl">
                             {result.specialtyName}
                           </h2>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getEvidenceBadgeClass(evidence.tone)}`}
+                            >
+                              {evidence.label} · {evidence.countLabel}
+                            </span>
+                          </div>
                           <Link
                             href={`/specialties/${result.specialtySlug}`}
                             className="mt-1 inline-flex min-h-12 items-center text-sm font-medium text-accent hover:underline"
@@ -179,12 +211,17 @@ export default async function ResultsPage({
                           </Link>
                         </div>
                       </div>
-                      <span
-                        className="ui-score-badge"
-                        aria-label={`Correspondance : ${result.matchScore} %`}
-                      >
-                        {result.matchScore}%
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span
+                          className={`ui-score-badge border text-sm font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
+                          aria-label={`${tier.label} (${result.matchScore} %)`}
+                        >
+                          {tier.label}
+                        </span>
+                        <span className="text-xs text-muted">
+                          {result.matchScore} %
+                        </span>
+                      </div>
                     </div>
 
                     <div className="mt-4 space-y-4">
@@ -248,7 +285,8 @@ export default async function ResultsPage({
                       Comparer
                     </Link>
                   </article>
-                ))}
+                  );
+                })}
               </section>
 
               {otherResults.length > 0 && (
@@ -257,7 +295,14 @@ export default async function ResultsPage({
                     Voir les autres spécialités ({otherResults.length})
                   </summary>
                   <ol className="mt-2 divide-y divide-border">
-                    {otherResults.map((result, index) => (
+                    {otherResults.map((result, index) => {
+                      const tier = getMatchTier(result.matchScore);
+                      const evidence = getEvidenceLevel(
+                        reviewCountBySlug.get(result.specialtySlug) ??
+                          reviewCountBySlug.get(result.specialtyId) ??
+                          0,
+                      );
+                      return (
                       <li
                         key={result.specialtyId}
                         className="flex flex-wrap items-center gap-3 py-3"
@@ -265,20 +310,36 @@ export default async function ResultsPage({
                         <span className="w-10 shrink-0 text-sm font-semibold text-muted">
                           #{index + 4}
                         </span>
-                        <Link
-                          href={`/specialties/${result.specialtySlug}`}
-                          className="min-h-12 min-w-0 flex-1 content-center font-medium hover:text-accent"
-                        >
-                          {result.specialtyName}
-                        </Link>
-                        <span className="ui-score-badge">
-                          {result.matchScore}%
-                        </span>
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/specialties/${result.specialtySlug}`}
+                            className="inline-flex min-h-10 items-center font-medium hover:text-accent"
+                          >
+                            {result.specialtyName}
+                          </Link>
+                          <p className="text-xs text-muted">
+                            {evidence.label} · {evidence.countLabel}
+                          </p>
+                        </div>
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span
+                            className={`ui-score-badge border text-xs font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
+                            aria-label={`${tier.label} (${result.matchScore} %)`}
+                          >
+                            {tier.label}
+                          </span>
+                          <span className="text-xs text-muted">
+                            {result.matchScore} %
+                          </span>
+                        </div>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ol>
                 </details>
               )}
+
+              <DeleteResponseButton responseId={responseId} />
             </>
           )}
         </section>

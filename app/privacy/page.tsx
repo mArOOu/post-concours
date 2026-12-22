@@ -62,9 +62,9 @@ export default function PrivacyPage() {
               <p className="mt-3 text-muted">
                 Les réponses sont conservées pendant 90 jours au maximum afin
                 que vous puissiez retrouver vos résultats. Elles sont ensuite
-                supprimées. Vous pouvez demander leur suppression plus tôt en
-                transmettant le lien de vos résultats à l&apos;équipe du
-                projet.
+                supprimées. Vous pouvez les supprimer vous-même à tout moment
+                depuis la page de vos résultats (bouton « Supprimer mes
+                réponses »).
               </p>
             </section>
 
