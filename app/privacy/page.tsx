@@ -19,7 +19,7 @@ export default function PrivacyPage() {
             Politique de confidentialité
           </h1>
           <p className="mt-4 text-sm text-muted">
-            Dernière mise à jour : 1er novembre 2026
+            Dernière mise à jour : 23 décembre 2026
           </p>
 
           <div className="mt-8 space-y-8 text-base leading-8">
@@ -60,11 +60,10 @@ export default function PrivacyPage() {
             <section>
               <h2 className="text-xl font-semibold">Durée de conservation</h2>
               <p className="mt-3 text-muted">
-                Les réponses sont conservées pendant 90 jours au maximum afin
-                que vous puissiez retrouver vos résultats. Elles sont ensuite
-                supprimées. Vous pouvez les supprimer vous-même à tout moment
-                depuis la page de vos résultats (bouton « Supprimer mes
-                réponses »).
+                Vos réponses anonymes sont conservées afin que vous puissiez
+                retrouver vos résultats et nous aider à améliorer la plateforme.
+                Vous pouvez les supprimer vous-même à tout moment depuis la page
+                de vos résultats (bouton « Supprimer mes réponses »).
               </p>
             </section>
 
