@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SearchIcon } from "@/src/components/ui/Icons";
 import {
   ALGERIAN_SPECIALTIES,
   CANONICAL_ATTRIBUTES,
@@ -67,10 +68,10 @@ const STATUS_BADGE_STYLES: Record<
   ResidentInterviewRecord["approvalStatus"],
   string
 > = {
-  approved: "bg-emerald-50 text-emerald-700",
-  rejected: "bg-red-50 text-red-600",
-  "pending-review": "bg-amber-50 text-amber-700",
-  draft: "bg-muted/20 text-muted",
+  approved: "ui-status-success",
+  rejected: "ui-status-danger",
+  "pending-review": "ui-status-warning",
+  draft: "ui-status-neutral",
 };
 
 function getConsentBadge(
@@ -92,7 +93,7 @@ function getConsentBadge(
   if (norm.startsWith("non")) {
     return {
       label: "Anonyme (sans lieu)",
-      className: "bg-slate-100 text-slate-700",
+      className: "ui-status-neutral",
     };
   }
   if (
@@ -102,12 +103,12 @@ function getConsentBadge(
   ) {
     return {
       label: "Public crédité",
-      className: "bg-blue-50 text-blue-700",
+      className: "ui-status-info",
     };
   }
   return {
     label: "Public anonyme",
-    className: "bg-emerald-50 text-emerald-700",
+    className: "ui-status-success",
   };
 }
 
@@ -215,8 +216,7 @@ export default function InterviewsClient({
   const handleStatusChange = (
     id: string,
     approvalStatus: ResidentInterviewRecord["approvalStatus"],
-  ) =>
-    runAction(id, () => updateInterviewAction(id, { approvalStatus }));
+  ) => runAction(id, () => updateInterviewAction(id, { approvalStatus }));
 
   const handleSaveEdit = async (
     iv: ResidentInterviewRecord,
@@ -224,12 +224,10 @@ export default function InterviewsClient({
   ) => {
     if (!editDraft) return;
     await runAction(iv.id, async () => {
-      const nextHospital = editDraft.hospital.trim();
-      const nextWilaya = editDraft.wilaya.trim();
       const nextResidentInfo = {
         ...iv.residentInfo,
-        hospital: nextHospital,
-        wilaya: nextWilaya,
+        hospital: editDraft.hospital.trim(),
+        wilaya: editDraft.wilaya.trim(),
       };
       const nextSubjectiveAnswers = {
         ...iv.subjectiveAnswers,
@@ -257,59 +255,66 @@ export default function InterviewsClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em]">
-          Avis de résidents, assistants et spécialistes
+      <header>
+        <h1 className="font-display text-3xl font-normal tracking-[-0.025em] text-foreground">
+          Avis terrain
         </h1>
         <p className="mt-1 text-sm text-muted">
           Relisez et modifiez si besoin chaque retour avant validation. La
           version originale est toujours conservée.
         </p>
-      </div>
+      </header>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700"
-        >
+        <div role="alert" className="ui-error-state p-3.5 text-sm">
           {error}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 border-y border-border py-4">
         {(
           ["pending-review", "approved", "rejected", "draft", "all"] as const
-        ).map((status) => (
-          <button
-            key={status}
-            type="button"
-            onClick={() => setStatusFilter(status)}
-            className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
-              statusFilter === status
-                ? "border-accent bg-accent text-accent-foreground"
-                : "border-border bg-white/60 text-muted hover:border-accent"
-            }`}
-          >
-            {STATUS_LABELS[status]} ({counts[status]})
-          </button>
-        ))}
+        ).map((status) => {
+          const isActive = statusFilter === status;
+          return (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => setStatusFilter(status)}
+              className={`ui-chip min-h-9 cursor-pointer tabular-nums ${
+                isActive
+                  ? "border-foreground bg-foreground text-background"
+                  : "hover:border-accent hover:text-accent"
+              }`}
+            >
+              <span>{STATUS_LABELS[status]}</span>
+              <span className={isActive ? "opacity-75" : "text-muted"}>
+                {counts[status]}
+              </span>
+            </button>
+          );
+        })}
 
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Rechercher spécialité, hôpital…"
-          className="ui-input ml-auto h-10 w-full text-sm sm:w-64"
-        />
+        <div className="relative ml-auto w-full sm:w-64">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Rechercher spécialité, hôpital…"
+            className="ui-input h-10 pl-9 text-sm"
+          />
+        </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="ui-empty-state">
+        <div className="ui-empty-state text-center">
           <p className="text-sm text-muted">
             Aucun avis dans cette catégorie.
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {filtered.map((iv) => {
             const r = iv.residentInfo;
             const specialtyName =
@@ -354,9 +359,7 @@ export default function InterviewsClient({
                   },
                   {
                     label: "Profil à éviter (original)",
-                    value: getText(
-                      iv.originalSnapshot.subjectiveAnswers?.whoShouldAvoid,
-                    ),
+                    value: getText(iv.originalSnapshot.subjectiveAnswers?.whoShouldAvoid),
                   },
                   {
                     label: "Conseil (original)",
@@ -369,33 +372,30 @@ export default function InterviewsClient({
               : [];
 
             return (
-              <article
-                key={iv.id}
-                className="ui-card rounded-xl border border-border/40 bg-white/50 p-5"
-              >
+              <article key={iv.id} className="ui-card p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold">
+                      <h2 className="text-base font-semibold text-foreground">
                         {specialtyName}
                       </h2>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE_STYLES[iv.approvalStatus]}`}
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE_STYLES[iv.approvalStatus]}`}
                       >
                         {STATUS_LABELS[iv.approvalStatus]}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${consent.className}`}
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${consent.className}`}
                       >
                         {consent.label}
                       </span>
                       {overallRating && (
-                        <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
+                        <span className="ui-chip font-mono tabular-nums">
                           {overallRating} / 5
                         </span>
                       )}
                       {iv.originalSnapshot && (
-                        <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-700">
+                        <span className="inline-flex items-center rounded-full border ui-status-info px-2.5 py-0.5 text-xs font-semibold">
                           Normalisé
                         </span>
                       )}
@@ -403,10 +403,22 @@ export default function InterviewsClient({
 
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
                       <span>{getRoleLabel(r.role)}</span>
-                      {r.hospital && <span className="font-medium text-foreground/80">{r.hospital}</span>}
+                      {r.hospital && (
+                        <span className="font-medium text-foreground">
+                          {r.hospital}
+                        </span>
+                      )}
                       {r.wilaya && <span>{r.wilaya}</span>}
-                      {r.year && <span className="text-xs">(Interne : {r.year})</span>}
-                      {r.residentName && <span>Crédit : {r.residentName}</span>}
+                      {r.year && (
+                        <span className="font-mono text-xs">
+                          (Interne : {r.year})
+                        </span>
+                      )}
+                      {r.residentName && (
+                        <span className="font-medium text-accent">
+                          Crédit : {r.residentName}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -423,7 +435,7 @@ export default function InterviewsClient({
                           setEditDraft(createEditDraft(iv));
                         }
                       }}
-                      className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs disabled:opacity-50"
+                      className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs"
                     >
                       {isEditing ? "Fermer" : "Éditer"}
                     </button>
@@ -432,9 +444,9 @@ export default function InterviewsClient({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleStatusChange(iv.id, "approved")}
-                        className="ui-button ui-button-primary min-h-9 px-4 py-1.5 text-xs disabled:opacity-50"
+                        className="ui-button ui-button-accent min-h-9 px-4 py-1.5 text-xs"
                       >
-                        {isBusy ? "..." : "Valider"}
+                        {isBusy ? "…" : "Valider"}
                       </button>
                     )}
                     {iv.approvalStatus !== "rejected" && (
@@ -442,7 +454,7 @@ export default function InterviewsClient({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleStatusChange(iv.id, "rejected")}
-                        className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs text-red-600 disabled:opacity-50"
+                        className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs text-[var(--status-danger-fg)]"
                       >
                         Rejeter
                       </button>
@@ -454,7 +466,7 @@ export default function InterviewsClient({
                         onClick={() =>
                           void handleStatusChange(iv.id, "pending-review")
                         }
-                        className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs disabled:opacity-50"
+                        className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs"
                       >
                         En attente
                       </button>
@@ -463,7 +475,7 @@ export default function InterviewsClient({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleDelete(iv.id)}
-                      className="ui-button ui-button-ghost min-h-9 px-3 py-1.5 text-xs text-red-600 disabled:opacity-50"
+                      className="ui-button ui-button-ghost min-h-9 px-3 py-1.5 text-xs text-[var(--status-danger-fg)]"
                     >
                       Supprimer
                     </button>
@@ -471,7 +483,7 @@ export default function InterviewsClient({
                 </div>
 
                 {isEditing && editDraft && (
-                  <div className="mt-4 space-y-3 rounded-lg border border-accent/30 bg-background/80 p-4">
+                  <div className="mt-4 space-y-3 border-t border-border pt-4">
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="space-y-1">
                         <span className="text-xs font-medium text-muted">
@@ -593,7 +605,7 @@ export default function InterviewsClient({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleSaveEdit(iv, false)}
-                        className="ui-button ui-button-secondary min-h-9 px-4 py-1.5 text-xs disabled:opacity-50"
+                        className="ui-button ui-button-secondary min-h-9 px-4 py-1.5 text-xs"
                       >
                         Enregistrer
                       </button>
@@ -601,7 +613,7 @@ export default function InterviewsClient({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleSaveEdit(iv, true)}
-                        className="ui-button ui-button-primary min-h-9 px-4 py-1.5 text-xs disabled:opacity-50"
+                        className="ui-button ui-button-accent min-h-9 px-4 py-1.5 text-xs"
                       >
                         Enregistrer &amp; Valider
                       </button>
@@ -620,19 +632,19 @@ export default function InterviewsClient({
                   </div>
                 )}
 
-                <details className="mt-4 rounded-lg border border-border/40 bg-white/40 p-3">
-                  <summary className="cursor-pointer text-sm font-medium">
+                <details className="mt-4 border-t border-border pt-3">
+                  <summary className="cursor-pointer py-1 text-sm font-medium text-muted hover:text-foreground">
                     Voir le détail (textes &amp; 12 notes)
                   </summary>
-                  <div className="mt-3 space-y-4">
+                  <div className="mt-4 space-y-5">
                     {writtenSections.length > 0 && (
-                      <dl className="grid gap-3 sm:grid-cols-2">
+                      <dl className="grid gap-4 sm:grid-cols-2">
                         {writtenSections.map((section) => (
                           <div key={section.label}>
-                            <dt className="text-xs font-semibold uppercase tracking-wide text-muted">
+                            <dt className="text-xs font-semibold text-muted">
                               {section.label}
                             </dt>
-                            <dd className="mt-1 whitespace-pre-line text-sm">
+                            <dd className="mt-1 whitespace-pre-line text-sm text-foreground">
                               {section.value}
                             </dd>
                           </div>
@@ -640,31 +652,31 @@ export default function InterviewsClient({
                       </dl>
                     )}
 
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border pt-4 sm:grid-cols-3 lg:grid-cols-4">
                       {CANONICAL_ATTRIBUTES.map((attr) => (
                         <div
                           key={attr.id}
-                          className="rounded-lg border border-border/30 bg-background/60 px-2.5 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-2 border-b border-border/60 py-1.5 text-xs"
                         >
-                          <span className="block truncate text-muted">
+                          <span className="truncate text-muted">
                             {attr.name}
                           </span>
-                          <span className="font-semibold">
-                            {iv.normalizedScores?.[attr.id] ?? "—"} / 5
+                          <span className="shrink-0 font-mono font-semibold tabular-nums text-foreground">
+                            {iv.normalizedScores?.[attr.id] ?? "—"}/5
                           </span>
                         </div>
                       ))}
                     </div>
 
                     {originalSections.length > 0 && (
-                      <details className="rounded-lg border border-border/40 bg-slate-50/70 p-3">
-                        <summary className="cursor-pointer text-xs font-semibold text-muted">
+                      <details className="border-t border-border pt-3">
+                        <summary className="cursor-pointer text-xs font-semibold text-muted hover:text-foreground">
                           Voir le texte original
                         </summary>
                         <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                           {originalSections.map((section) => (
                             <div key={section.label}>
-                              <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                              <dt className="text-[11px] font-semibold text-muted">
                                 {section.label}
                               </dt>
                               <dd className="mt-1 whitespace-pre-line text-xs text-muted">

@@ -30,6 +30,10 @@ export default async function SpecialtiesPage() {
       shortSummary: specialty.shortSummary ?? "",
       keywords: specialty.keywords ?? [],
       attributeScores: specialty.attributeScores ?? {},
+      reviewCount:
+        "residentInterviewIds" in specialty
+          ? specialty.residentInterviewIds?.length ?? 0
+          : 0,
       source:
         "source" in specialty
           ? specialty.source ?? "baseline-estimate"
@@ -37,24 +41,21 @@ export default async function SpecialtiesPage() {
     }));
 
   return (
-      <PublicShell>
-        <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
-          <section className="ui-surface-elevated p-6 sm:p-10 lg:p-12">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
-              Répertoire
-            </p>
-            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
-              Les spécialités du résidanat
-            </h1>
-            <p className="mt-5 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-              Parcourez les {display.length} spécialités disponibles en Algérie. Recherchez
-              par nom, domaine ou mot-clé, puis consultez les fiches et comparez
-              les possibilités.
-            </p>
+    <PublicShell>
+      <main className="mx-auto w-full max-w-6xl px-5 pt-10 pb-8 sm:px-8 sm:pt-14">
+        <header className="animate-enter max-w-3xl">
+          <h1 className="font-display text-4xl font-normal tracking-[-0.03em] text-foreground sm:text-5xl">
+            Les spécialités du résidanat
+          </h1>
+          <p className="mt-4 text-base leading-7 text-muted sm:text-lg sm:leading-8">
+            Parcourez les {display.length} spécialités disponibles en Algérie.
+            Recherchez par nom, domaine ou mot-clé, puis consultez les fiches et
+            comparez les possibilités.
+          </p>
+        </header>
 
-            <SpecialtiesExplorerClient specialties={display} />
-          </section>
-        </main>
-      </PublicShell>
+        <SpecialtiesExplorerClient specialties={display} />
+      </main>
+    </PublicShell>
   );
 }

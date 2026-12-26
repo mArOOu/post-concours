@@ -15,10 +15,12 @@ export default function AdminError({
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-5 py-8 sm:px-8">
-      <section className="ui-error-state w-full p-6 sm:p-10">
-        <h1 className="text-3xl font-semibold">Une erreur est survenue</h1>
-        <p className="mt-4 leading-7 text-muted">
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl items-center px-5 py-10 sm:px-8">
+      <section className="ui-error-state w-full p-7 sm:p-10">
+        <h1 className="font-display text-3xl font-normal">
+          Une erreur est survenue
+        </h1>
+        <p className="mt-3 text-sm leading-6 opacity-90">
           La page d&apos;administration n&apos;a pas pu s&apos;afficher.
           Réessayez ou reconnectez-vous.
         </p>
@@ -26,13 +28,13 @@ export default function AdminError({
           <button
             type="button"
             onClick={reset}
-            className="ui-button ui-button-primary min-h-12 justify-center"
+            className="ui-button ui-button-primary min-h-11 justify-center"
           >
             Réessayer
           </button>
           <Link
             href="/admin/login"
-            className="ui-button ui-button-secondary min-h-12 justify-center"
+            className="ui-button ui-button-secondary min-h-11 justify-center"
           >
             Retour à la connexion
           </Link>

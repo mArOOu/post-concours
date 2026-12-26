@@ -2,11 +2,19 @@ import Link from "next/link";
 import CopyResultsLinkButton from "./CopyResultsLinkButton";
 import DeleteResponseButton from "./DeleteResponseButton";
 import PublicShell from "@/src/components/layout/PublicShell";
+import {
+  ArrowRightIcon,
+  CompareIcon,
+  InfoIcon,
+} from "@/src/components/ui/Icons";
 import { CANONICAL_ATTRIBUTES } from "@/src/constants/medmatchData";
 import { getResponse } from "@/src/services/firestore/responses";
 import { computeScoresWithQuestions } from "@/src/services/firestore/scoring";
 import { listQuestions } from "@/src/services/firestore/questions";
-import { getActiveScoringModel, listAttributeDefinitions } from "@/src/services/firestore/settings";
+import {
+  getActiveScoringModel,
+  listAttributeDefinitions,
+} from "@/src/services/firestore/settings";
 import { listSpecialties } from "@/src/services/firestore/specialties";
 import { getMatchTier, getMatchTierBadgeClass } from "@/src/utils/matchLabels";
 import {
@@ -37,20 +45,19 @@ export default async function ResultsPage({
     if (!response) {
       error = "Résultats introuvables";
     } else {
-      const [
-        questions,
-        scoringModel,
-        specialties,
-        attributeDefinitions,
-      ] = await Promise.all([
-        listQuestions(),
-        getActiveScoringModel(),
-        listSpecialties(),
-        listAttributeDefinitions().catch((loadError: unknown) => {
-          console.error("Impossible de charger les noms des dimensions.", loadError);
-          return [];
-        }),
-      ]);
+      const [questions, scoringModel, specialties, attributeDefinitions] =
+        await Promise.all([
+          listQuestions(),
+          getActiveScoringModel(),
+          listSpecialties(),
+          listAttributeDefinitions().catch((loadError: unknown) => {
+            console.error(
+              "Impossible de charger les noms des dimensions.",
+              loadError,
+            );
+            return [];
+          }),
+        ]);
 
       attributeLabelMap = {
         ...attributeLabelMap,
@@ -98,133 +105,132 @@ export default async function ResultsPage({
 
   return (
     <PublicShell>
-      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
-        <section className="ui-surface-elevated p-5 sm:p-10 lg:p-12">
-          <div className="mb-8 grid gap-3 sm:flex sm:flex-wrap">
+      <main className="mx-auto w-full max-w-5xl px-5 pt-10 pb-8 sm:px-8 sm:pt-14">
+        {error ? (
+          <div className="ui-error-state mx-auto max-w-xl p-7 text-center">
+            <h1 className="font-display text-3xl font-normal">{error}</h1>
+            <p className="mt-3 text-sm opacity-90">
+              Vos résultats ne sont pas disponibles pour le moment.
+            </p>
             <Link
               href="/questionnaire"
-              className="ui-button ui-button-secondary min-h-12 w-full justify-center sm:w-auto"
+              className="ui-button ui-button-primary mt-6 min-h-11 justify-center"
             >
               Refaire le test
             </Link>
+          </div>
+        ) : results.length === 0 ? (
+          <div className="ui-empty-state mx-auto max-w-xl text-center">
+            <p className="text-muted">
+              Aucune spécialité ne peut être affichée pour le moment.
+            </p>
             <Link
               href="/specialties"
-              className="ui-button ui-button-secondary min-h-12 w-full justify-center sm:w-auto"
+              className="ui-button ui-button-secondary mt-5 min-h-11 justify-center"
             >
               Toutes les spécialités
             </Link>
-            <div className="w-full sm:w-auto">
-              <CopyResultsLinkButton />
-            </div>
-            {compareTopTwoHref && (
-              <Link
-                href={compareTopTwoHref}
-                className="ui-button ui-button-primary min-h-12 w-full justify-center sm:w-auto"
-              >
-                Comparer mon top 2
-              </Link>
-            )}
           </div>
-
-          {error ? (
-            <div className="rounded-lg border border-red-300 bg-red-50 p-6 text-center sm:p-8">
-              <p className="text-lg font-medium text-red-700">{error}</p>
-              <p className="mt-2 text-sm text-muted">
-                Vos résultats ne sont pas disponibles pour le moment.
-              </p>
-              <Link
-                href="/questionnaire"
-                className="ui-button ui-button-primary mt-4 min-h-12 justify-center"
-              >
-                Refaire le test
-              </Link>
-            </div>
-          ) : results.length === 0 ? (
-            <div className="ui-card p-6 text-center">
-              <p className="text-muted">
-                Aucune spécialité ne peut être affichée pour le moment.
-              </p>
-              <Link
-                href="/specialties"
-                className="ui-button ui-button-secondary mt-4 min-h-12 justify-center"
-              >
-                Toutes les spécialités
-              </Link>
-            </div>
-          ) : (
-            <>
-              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted">
-                Vos résultats
-              </p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+        ) : (
+          <>
+            <header className="animate-enter">
+              <h1 className="font-display text-4xl font-normal tracking-[-0.03em] text-foreground sm:text-5xl">
                 Les spécialités qui vous correspondent le mieux
               </h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
+              <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
                 Basé sur vos réponses. Les spécialités sont classées par niveau
                 d&apos;affinité avec vos critères.
               </p>
 
-              <div className="mt-5 rounded-xl border border-accent/25 bg-accent/5 p-4 text-sm leading-relaxed text-foreground/90">
-                <strong className="font-semibold">Version bêta :</strong> un
-                outil d&apos;orientation construit avec des avis de résidents,
-                assistants et spécialistes algériens. Ce n&apos;est pas un
-                verdict — lisez les fiches et parlez à vos aînés avant de
-                choisir.
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                {compareTopTwoHref && (
+                  <Link
+                    href={compareTopTwoHref}
+                    className="ui-button ui-button-primary min-h-11 w-full justify-center sm:w-auto"
+                  >
+                    <CompareIcon className="h-4 w-4" />
+                    <span>Comparer mon top 2</span>
+                  </Link>
+                )}
+                <CopyResultsLinkButton />
+                <Link
+                  href="/questionnaire"
+                  className="ui-button ui-button-secondary min-h-11 w-full justify-center sm:w-auto"
+                >
+                  Refaire le test
+                </Link>
+                <Link
+                  href="/specialties"
+                  className="ui-button ui-button-ghost min-h-11 w-full justify-center sm:w-auto"
+                >
+                  Toutes les spécialités
+                </Link>
               </div>
+            </header>
 
-              <section className="mt-8 space-y-4" aria-label="Vos trois premiers choix">
-                {featuredResults.map((result, index) => {
-                  const tier = getMatchTier(result.matchScore);
-                  const evidence = getEvidenceLevel(
-                    reviewCountBySlug.get(result.specialtySlug) ??
-                      reviewCountBySlug.get(result.specialtyId) ??
-                      0,
-                  );
-                  return (
+            <div className="mt-7 flex items-start gap-3 rounded-xl border border-border bg-surface p-4 text-sm leading-6 text-muted">
+              <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <p>
+                <strong className="font-semibold text-foreground">
+                  Version bêta :
+                </strong>{" "}
+                un outil d&apos;orientation construit avec des avis de
+                résidents, assistants et spécialistes algériens. Ce n&apos;est
+                pas un verdict — lisez les fiches et parlez à vos aînés avant de
+                choisir.
+              </p>
+            </div>
+
+            <section
+              className="mt-8 space-y-4"
+              aria-label="Vos trois premiers choix"
+            >
+              {featuredResults.map((result, index) => {
+                const tier = getMatchTier(result.matchScore);
+                const evidence = getEvidenceLevel(
+                  reviewCountBySlug.get(result.specialtySlug) ??
+                    reviewCountBySlug.get(result.specialtyId) ??
+                    0,
+                );
+                return (
                   <article
                     key={result.specialtyId}
-                    className={`ui-card p-5 sm:p-6 ${
-                      index === 0 ? "border-accent/50" : ""
+                    className={`ui-card p-6 ${
+                      index === 0 ? "border-accent/40" : ""
                     }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
                       <div className="flex min-w-0 items-start gap-3">
-                        <span className="ui-chip shrink-0 font-semibold">
+                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle font-mono text-xs font-semibold tabular-nums text-foreground">
                           #{index + 1}
                         </span>
                         <div className="min-w-0">
-                          <h2 className="text-xl font-semibold sm:text-2xl">
+                          <h2 className="font-display text-2xl font-normal text-foreground sm:text-3xl">
                             {result.specialtyName}
                           </h2>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
                             <span
-                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${getEvidenceBadgeClass(evidence.tone)}`}
+                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getEvidenceBadgeClass(evidence.tone)}`}
                             >
                               {evidence.label} · {evidence.countLabel}
                             </span>
                           </div>
-                          <Link
-                            href={`/specialties/${result.specialtySlug}`}
-                            className="mt-1 inline-flex min-h-12 items-center text-sm font-medium text-accent hover:underline"
-                          >
-                            Voir la fiche
-                          </Link>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1">
+                      <div className="flex flex-col items-start gap-1 sm:items-end">
                         <span
-                          className={`ui-score-badge border text-sm font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
+                          className={`ui-score-badge border text-xs font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
                           aria-label={`${tier.label} (${result.matchScore} %)`}
                         >
                           {tier.label}
                         </span>
-                        <span className="text-xs text-muted">
+                        <span className="font-mono text-xs tabular-nums text-muted">
                           {result.matchScore} %
                         </span>
                       </div>
                     </div>
 
-                    <div className="mt-4 space-y-4">
+                    <div className="mt-5 grid gap-x-8 gap-y-4 md:grid-cols-2">
                       {result.topAttributes.map((attribute) => {
                         const difference = Math.abs(
                           attribute.preference - attribute.score,
@@ -241,15 +247,17 @@ export default async function ResultsPage({
 
                         return (
                           <div key={attribute.attribute}>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h3 className="text-sm font-semibold">{label}</h3>
-                              <span className="text-xs text-muted">
-                                Vous : {formatScore(attribute.preference)} ·
-                                Spécialité : {formatScore(attribute.score)}
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                              <h3 className="font-medium text-foreground">
+                                {label}
+                              </h3>
+                              <span className="font-mono text-xs tabular-nums text-muted">
+                                Vous {formatScore(attribute.preference)} · Spé{" "}
+                                {formatScore(attribute.score)}
                               </span>
                             </div>
                             <div
-                              className="mt-2 h-2 overflow-hidden rounded-full bg-muted/20"
+                              className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-subtle"
                               role="progressbar"
                               aria-label={`Correspondance pour ${label}`}
                               aria-valuemin={0}
@@ -258,18 +266,20 @@ export default async function ResultsPage({
                             >
                               <div
                                 className={`h-full rounded-full ${
-                                  notableGap ? "bg-amber-500" : "bg-accent"
+                                  notableGap
+                                    ? "bg-[var(--warning)]"
+                                    : "bg-accent"
                                 }`}
                                 style={{ width: `${alignmentWidth}%` }}
                               />
                             </div>
                             {strongMatch && (
-                              <p className="mt-1 text-xs font-semibold text-emerald-700">
+                              <p className="mt-1 text-xs font-medium text-[var(--status-success-fg)]">
                                 Point fort
                               </p>
                             )}
                             {notableGap && (
-                              <p className="mt-1 text-xs font-semibold text-amber-700">
+                              <p className="mt-1 text-xs font-medium text-[var(--status-warning-fg)]">
                                 Écart à noter
                               </p>
                             )}
@@ -278,42 +288,52 @@ export default async function ResultsPage({
                       })}
                     </div>
 
-                    <Link
-                      href={`/compare?left=${encodeURIComponent(result.specialtySlug)}`}
-                      className="ui-button ui-button-secondary mt-5 min-h-12 w-full justify-center sm:w-auto"
-                    >
-                      Comparer
-                    </Link>
+                    <div className="mt-6 flex flex-wrap gap-2.5 border-t border-border pt-4">
+                      <Link
+                        href={`/specialties/${result.specialtySlug}`}
+                        className="ui-button ui-button-primary min-h-10 justify-center px-5 text-xs"
+                      >
+                        <span>Voir la fiche</span>
+                        <ArrowRightIcon className="h-3.5 w-3.5" />
+                      </Link>
+                      <Link
+                        href={`/compare?left=${encodeURIComponent(result.specialtySlug)}`}
+                        className="ui-button ui-button-secondary min-h-10 justify-center px-5 text-xs"
+                      >
+                        <CompareIcon className="h-3.5 w-3.5" />
+                        <span>Comparer</span>
+                      </Link>
+                    </div>
                   </article>
-                  );
-                })}
-              </section>
+                );
+              })}
+            </section>
 
-              {otherResults.length > 0 && (
-                <details className="ui-card mt-6 p-5">
-                  <summary className="min-h-12 cursor-pointer py-3 font-semibold">
-                    Voir les autres spécialités ({otherResults.length})
-                  </summary>
-                  <ol className="mt-2 divide-y divide-border">
-                    {otherResults.map((result, index) => {
-                      const tier = getMatchTier(result.matchScore);
-                      const evidence = getEvidenceLevel(
-                        reviewCountBySlug.get(result.specialtySlug) ??
-                          reviewCountBySlug.get(result.specialtyId) ??
-                          0,
-                      );
-                      return (
+            {otherResults.length > 0 && (
+              <details className="ui-card mt-6 overflow-hidden">
+                <summary className="min-h-14 cursor-pointer px-6 py-4 text-sm font-semibold text-foreground hover:bg-surface-subtle">
+                  Voir les autres spécialités ({otherResults.length})
+                </summary>
+                <ol className="divide-y divide-border border-t border-border px-6">
+                  {otherResults.map((result, index) => {
+                    const tier = getMatchTier(result.matchScore);
+                    const evidence = getEvidenceLevel(
+                      reviewCountBySlug.get(result.specialtySlug) ??
+                        reviewCountBySlug.get(result.specialtyId) ??
+                        0,
+                    );
+                    return (
                       <li
                         key={result.specialtyId}
-                        className="flex flex-wrap items-center gap-3 py-3"
+                        className="flex flex-wrap items-center gap-3 py-3.5"
                       >
-                        <span className="w-10 shrink-0 text-sm font-semibold text-muted">
+                        <span className="w-10 shrink-0 font-mono text-xs font-semibold tabular-nums text-muted">
                           #{index + 4}
                         </span>
                         <div className="min-w-0 flex-1">
                           <Link
                             href={`/specialties/${result.specialtySlug}`}
-                            className="inline-flex min-h-10 items-center font-medium hover:text-accent"
+                            className="inline-flex min-h-9 items-center font-medium text-foreground hover:text-accent"
                           >
                             {result.specialtyName}
                           </Link>
@@ -323,26 +343,25 @@ export default async function ResultsPage({
                         </div>
                         <div className="flex flex-col items-end gap-0.5">
                           <span
-                            className={`ui-score-badge border text-xs font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
+                            className={`ui-score-badge border px-3 py-1 text-xs font-semibold ${getMatchTierBadgeClass(tier.tone)}`}
                             aria-label={`${tier.label} (${result.matchScore} %)`}
                           >
                             {tier.label}
                           </span>
-                          <span className="text-xs text-muted">
+                          <span className="font-mono text-xs tabular-nums text-muted">
                             {result.matchScore} %
                           </span>
                         </div>
                       </li>
-                      );
-                    })}
-                  </ol>
-                </details>
-              )}
+                    );
+                  })}
+                </ol>
+              </details>
+            )}
 
-              <DeleteResponseButton responseId={responseId} />
-            </>
-          )}
-        </section>
+            <DeleteResponseButton responseId={responseId} />
+          </>
+        )}
       </main>
     </PublicShell>
   );

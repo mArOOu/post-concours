@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { TrashIcon } from "@/src/components/ui/Icons";
 
 const DRAFT_KEY = "medmatch_questionnaire_draft_v1";
 
@@ -54,7 +55,7 @@ export default function DeleteResponseButton({
   };
 
   return (
-    <div className="mt-8 border-t border-border pt-6">
+    <div className="mt-10 border-t border-border pt-6">
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-relaxed text-muted">
           Vous pouvez supprimer vos réponses immédiatement si vous ne souhaitez
@@ -64,13 +65,14 @@ export default function DeleteResponseButton({
           type="button"
           onClick={() => void handleDelete()}
           disabled={deleting}
-          className="ui-button ui-button-ghost min-h-11 shrink-0 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+          className="ui-button ui-button-ghost min-h-10 shrink-0 px-4 text-xs text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)]"
         >
-          {deleting ? "Suppression…" : "Supprimer mes réponses"}
+          <TrashIcon className="h-3.5 w-3.5" />
+          <span>{deleting ? "Suppression…" : "Supprimer mes réponses"}</span>
         </button>
       </div>
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red-600">
+        <p role="alert" className="mt-2 text-xs text-[var(--status-danger-fg)]">
           {error}
         </p>
       )}

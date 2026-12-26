@@ -1,6 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { PlusIcon, SearchIcon } from "@/src/components/ui/Icons";
+import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 import { SpecialtyForm } from "./SpecialtyForm";
 import { deleteSpecialtyAction } from "./specialtiesActions";
 
@@ -18,116 +21,192 @@ interface SpecialtiesClientProps {
 }
 
 export function SpecialtiesClient({ specialties }: SpecialtiesClientProps) {
+  const router = useRouter();
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | undefined>();
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const filtered = specialties.filter((sp) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      sp.name.toLowerCase().includes(q) ||
+      sp.slug.toLowerCase().includes(q) ||
+      sp.category.toLowerCase().includes(q)
+    );
+  });
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    try {
+      setError(null);
+      await deleteSpecialtyAction(deleteId);
+      setDeleteId(null);
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Suppression impossible.",
+      );
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em]">Spécialités</h1>
-          <p className="text-sm text-muted mt-1">Gérer les spécialités de résidence.</p>
+          <h1 className="font-display text-3xl font-normal tracking-[-0.025em] text-foreground">
+            Spécialités
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            Gérer les {specialties.length} spécialités du résidanat algérien.
+          </p>
         </div>
         <button
-          onClick={() => { setEditingId(undefined); setFormOpen(true); }}
-          className="ui-button ui-button-primary"
+          type="button"
+          onClick={() => {
+            setEditingId(undefined);
+            setFormOpen(true);
+          }}
+          className="ui-button ui-button-primary min-h-10 shrink-0 px-4 text-xs"
         >
-          + Nouvelle spécialité
+          <PlusIcon className="h-4 w-4" />
+          <span>Nouvelle spécialité</span>
         </button>
+      </header>
+
+      {error && (
+        <div role="alert" className="ui-error-state p-3.5 text-sm">
+          {error}
+        </div>
+      )}
+
+      <div className="relative max-w-sm">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filtrer par nom ou slug…"
+          className="ui-input h-10 pl-9 text-sm"
+        />
       </div>
 
       {formOpen && (
-        <SpecialtyForm
-          specialtyId={editingId}
-          onSaved={() => { setFormOpen(false); setEditingId(undefined); window.location.reload(); }}
-          onCancel={() => { setFormOpen(false); setEditingId(undefined); }}
-        />
+        <div className="ui-card p-5">
+          <SpecialtyForm
+            specialtyId={editingId}
+            onSaved={() => {
+              setFormOpen(false);
+              setEditingId(undefined);
+              router.refresh();
+            }}
+            onCancel={() => {
+              setFormOpen(false);
+              setEditingId(undefined);
+            }}
+          />
+        </div>
       )}
 
-      {specialties.length === 0 ? (
-        <div className="ui-empty-state">
-          <p className="text-sm text-muted">Aucune spécialité. Créez la première.</p>
+      {filtered.length === 0 ? (
+        <div className="ui-empty-state text-center">
+          <p className="text-sm text-muted">Aucune spécialité trouvée.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/40 bg-white/30">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-border/50 bg-muted/30">
-                <th className="px-4 py-3 text-left font-medium text-foreground/60">Spécialité</th>
-                <th className="px-3 py-3 text-left font-medium text-foreground/60">Slug</th>
-                <th className="px-3 py-3 text-left font-medium text-foreground/60">Catégorie</th>
-                <th className="px-3 py-3 text-left font-medium text-foreground/60">Statut</th>
-                <th className="px-3 py-3 text-left font-medium text-foreground/60">Résumé</th>
-                <th className="px-4 py-3 text-right font-medium text-foreground/60">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {specialties.map((sp) => (
-                <tr key={sp.id} className="border-b border-border/20 hover:bg-white/50 transition-colors">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent/10 text-accent text-[10px] font-bold uppercase">
-                        {sp.category?.[0] ?? "?"}
-                      </span>
-                      <span className="font-medium truncate max-w-[180px]">{sp.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3 text-muted font-mono text-xs">{sp.slug}</td>
-                  <td className="px-3 py-3">
-                    <span className="ui-badge">
-                      {sp.category === "medical" ? "Médical"
-                        : sp.category === "surgical" ? "Chirurgical"
-                        : sp.category === "diagnostic" ? "Diagnostic"
-                        : "Autre"}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3">
-                    {sp.active === false ? (
-                      <span className="inline-flex h-6 items-center rounded-full bg-red-50 px-2 text-xs text-red-500">Inactif</span>
-                    ) : (
-                      <span className="inline-flex h-6 items-center rounded-full bg-emerald-50 px-2 text-xs text-emerald-600">Actif</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3 text-muted max-w-[200px] truncate">
-                    {sp.shortSummary ?? "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2">
-                      <a href={`/admin/specialties/edit/${sp.id}`} className="inline-flex h-8 px-3 rounded-lg border border-border/30 bg-white/50 text-sm text-foreground/70 hover:bg-white hover:text-foreground transition-colors">
-                        Éditer
-                      </a>
-                      <button
-                        onClick={() => setDeleteId(sp.id)}
-                        className="inline-flex h-8 px-3 rounded-lg border border-border/30 bg-white/50 text-sm text-red-500 hover:bg-red-50 transition-colors"
-                      >
-                        Supprimer
-                      </button>
-                    </div>
-                  </td>
+        <div className="ui-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Spécialité</th>
+                  <th>Slug</th>
+                  <th>Catégorie</th>
+                  <th>Statut</th>
+                  <th>Résumé</th>
+                  <th className="text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map((sp) => (
+                  <tr key={sp.id}>
+                    <td className="font-medium text-foreground">
+                      <span className="block max-w-[210px] truncate">
+                        {sp.name}
+                      </span>
+                    </td>
+                    <td className="font-mono text-xs text-muted">{sp.slug}</td>
+                    <td>
+                      <span className="ui-chip">
+                        {getSpecialtyCategoryLabel(sp.category)}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          sp.active === false
+                            ? "ui-status-danger"
+                            : "ui-status-success"
+                        }`}
+                      >
+                        {sp.active === false ? "Inactif" : "Actif"}
+                      </span>
+                    </td>
+                    <td className="max-w-[220px] truncate text-muted">
+                      {sp.shortSummary ?? "—"}
+                    </td>
+                    <td>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(sp.id);
+                            setFormOpen(true);
+                          }}
+                          className="ui-button ui-button-secondary min-h-8 px-3 py-1 text-xs"
+                        >
+                          Éditer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteId(sp.id)}
+                          className="ui-button ui-button-ghost min-h-8 px-3 py-1 text-xs text-[var(--status-danger-fg)]"
+                        >
+                          Supprimer
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {deleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="rounded-2xl border border-border/40 bg-white shadow-xl max-w-sm w-full p-6">
-            <h2 className="text-lg font-semibold">Supprimer cette spécialité ?</h2>
-            <p className="mt-2 text-sm text-muted">Cette action est irréversible.</p>
-            <div className="mt-5 flex gap-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="ui-card-elevated w-full max-w-sm p-6">
+            <h2 className="text-lg font-semibold text-foreground">
+              Supprimer cette spécialité ?
+            </h2>
+            <p className="mt-2 text-sm text-muted">
+              Cette action est irréversible.
+            </p>
+            <div className="mt-5 flex gap-2.5">
               <button
-                onClick={async () => {
-                  await deleteSpecialtyAction(deleteId);
-                  window.location.reload();
-                }}
-                className="ui-button ui-button-primary"
+                type="button"
+                onClick={() => void handleDelete()}
+                className="ui-button ui-button-primary min-h-10 text-xs"
               >
                 Supprimer
               </button>
-              <button onClick={() => setDeleteId(null)} className="ui-button ui-button-secondary">
+              <button
+                type="button"
+                onClick={() => setDeleteId(null)}
+                className="ui-button ui-button-secondary min-h-10 text-xs"
+              >
                 Annuler
               </button>
             </div>

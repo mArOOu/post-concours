@@ -1,5 +1,6 @@
 import Link from "next/link";
 import PublicShell from "@/src/components/layout/PublicShell";
+import { ArrowRightIcon, ExternalLinkIcon } from "@/src/components/ui/Icons";
 import { RESIDENT_SURVEY_FORM_URL } from "@/src/constants/medmatchData";
 import {
   listContributors,
@@ -33,15 +34,12 @@ export default async function AboutPage() {
 
   return (
     <PublicShell>
-      <main className="mx-auto w-full max-w-5xl space-y-8 px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
-        <section className="ui-surface-elevated p-6 sm:p-10 lg:p-12">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
-            Notre démarche
-          </p>
-          <h1 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+      <main className="mx-auto w-full max-w-4xl px-5 pt-10 pb-8 sm:px-8 sm:pt-14">
+        <article className="animate-enter">
+          <h1 className="font-display text-balance text-4xl font-normal tracking-[-0.03em] text-foreground sm:text-5xl">
             Aider chaque étudiant à choisir en connaissance de cause.
           </h1>
-          <div className="mt-6 max-w-3xl space-y-5 text-base leading-8 text-muted">
+          <div className="mt-8 max-w-2xl space-y-5 text-base leading-8 text-muted">
             <p>
               MedMatch Algeria accompagne les étudiants en médecine après le
               concours de résidanat. Notre objectif est de rendre les
@@ -62,30 +60,28 @@ export default async function AboutPage() {
               proches et les professionnels de santé.
             </p>
           </div>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Link
               href="/questionnaire"
-              className="ui-button ui-button-primary min-h-12 justify-center"
+              className="ui-button ui-button-primary min-h-12 justify-center px-6"
             >
-              Faire le test
+              <span>Faire le test</span>
+              <ArrowRightIcon className="h-4 w-4" />
             </Link>
             <Link
-              href="/"
-              className="ui-button ui-button-secondary min-h-12 justify-center"
+              href="/specialties"
+              className="ui-button ui-button-secondary min-h-12 justify-center px-6"
             >
-              Retour à l&apos;accueil
+              Explorer les spécialités
             </Link>
           </div>
-        </section>
+        </article>
 
         <section
           id="remerciements"
-          className="ui-surface-elevated scroll-mt-24 p-6 sm:p-10 lg:p-12"
+          className="mt-16 scroll-mt-24 border-t border-border pt-12"
         >
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
-            Remerciements
-          </p>
-          <h2 className="mt-3 text-2xl font-semibold tracking-[-0.03em] sm:text-4xl">
+          <h2 className="font-display text-3xl font-normal text-foreground sm:text-4xl">
             Merci à la communauté
           </h2>
           <p className="mt-3 max-w-2xl text-base leading-7 text-muted">
@@ -95,20 +91,22 @@ export default async function AboutPage() {
           </p>
 
           {contributors.length === 0 ? (
-            <div className="ui-card mt-6 p-5 text-sm leading-7 text-muted">
+            <div className="ui-empty-state mt-6 text-sm leading-7 text-muted">
               Merci à tous les résidents, assistants et spécialistes qui
               partagent déjà l&apos;enquête en story et dans les groupes
-              médicaux. Cette page mettra très bientôt leurs noms et comptes en
-              avant !
+              médicaux. Cette section mettra très bientôt leurs noms et comptes
+              en avant.
             </div>
           ) : (
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {contributors.map((item) => {
                 const safeUrl = getSafeProfileUrl(item.profileUrl);
                 const content = (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-semibold">{item.name}</h3>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h3 className="font-semibold text-foreground">
+                        {item.name}
+                      </h3>
                       <span className="ui-chip">
                         {CONTRIBUTION_LABELS[item.contributionType] ??
                           "Contributeur"}
@@ -141,9 +139,9 @@ export default async function AboutPage() {
             </div>
           )}
 
-          <div className="ui-card mt-6 flex flex-col gap-4 border-accent/25 bg-accent/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="ui-card mt-10 flex flex-col gap-4 bg-surface p-6 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-base font-semibold">
+              <h3 className="text-base font-semibold text-foreground">
                 Vous voulez aider à enrichir les données ?
               </h3>
               <p className="mt-1 text-sm text-muted">
@@ -155,9 +153,10 @@ export default async function AboutPage() {
               href={RESIDENT_SURVEY_FORM_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="ui-button ui-button-primary min-h-12 shrink-0 justify-center"
+              className="ui-button ui-button-accent min-h-11 shrink-0 justify-center px-5"
             >
-              Participer à l&apos;enquête
+              <span>Participer à l&apos;enquête</span>
+              <ExternalLinkIcon className="h-4 w-4" />
             </a>
           </div>
         </section>

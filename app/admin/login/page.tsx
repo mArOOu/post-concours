@@ -3,12 +3,14 @@
 import {
   browserLocalPersistence,
   setPersistence,
-  signOut,
   signInWithEmailAndPassword,
+  signOut,
 } from "firebase/auth";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { firebaseClientAuth } from "@/lib/firebase/client";
+import { ArrowLeftIcon, BrandMarkIcon } from "@/src/components/ui/Icons";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -31,7 +33,7 @@ export default function AdminLoginPage() {
         }
       } catch {
         if (active) {
-          setErrorMessage("Unable to verify the admin session.");
+          setErrorMessage("Impossible de vérifier la session administrateur.");
         }
       }
     }
@@ -65,7 +67,7 @@ export default function AdminLoginPage() {
       if (!response.ok) {
         await signOut(firebaseClientAuth);
         const result: { error?: string } = await response.json();
-        setErrorMessage(result.error ?? "Invalid session");
+        setErrorMessage(result.error ?? "Session invalide.");
         return;
       }
 
@@ -73,7 +75,7 @@ export default function AdminLoginPage() {
       router.refresh();
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Unable to sign in.",
+        error instanceof Error ? error.message : "Connexion impossible.",
       );
     } finally {
       setIsSubmitting(false);
@@ -81,49 +83,73 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md items-center px-6 py-12">
-      <section className="ui-surface-elevated w-full p-8 sm:p-10">
-        <p className="text-sm font-semibold uppercase tracking-[0.22em] text-muted">
-          Admin login
-        </p>
-        <h1 className="mt-4 text-3xl font-semibold tracking-[-0.04em]">
-          Sign in to continue.
-        </h1>
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-5 py-12">
+      <div className="mb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-foreground"
+        >
+          <ArrowLeftIcon className="h-4 w-4" />
+          <span>Retour au site</span>
+        </Link>
+      </div>
 
-        <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
-          <label className="block space-y-2">
-            <span className="text-sm font-medium">Email</span>
+      <section className="ui-card-elevated w-full p-7 sm:p-9">
+        <div className="flex items-center gap-2.5 text-foreground">
+          <BrandMarkIcon className="h-7 w-7 text-accent" />
+          <span className="text-sm font-semibold tracking-[-0.015em]">
+            MedMatch Admin
+          </span>
+        </div>
+
+        <h1 className="font-display mt-5 text-3xl font-normal tracking-[-0.025em] text-foreground">
+          Connexion administration
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          Connectez-vous pour gérer les avis, les spécialités et les réglages.
+        </p>
+
+        <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium text-foreground">
+              Adresse e-mail
+            </span>
             <input
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-foreground"
+              className="ui-input min-h-11"
               autoComplete="email"
               required
             />
           </label>
 
-          <label className="block space-y-2">
-            <span className="text-sm font-medium">Password</span>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium text-foreground">
+              Mot de passe
+            </span>
             <input
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm outline-none transition focus:border-foreground"
+              className="ui-input min-h-11"
               autoComplete="current-password"
               required
             />
           </label>
 
           {errorMessage ? (
-            <p className="text-sm text-red-600">{errorMessage}</p>
+            <div role="alert" className="ui-error-state p-3 text-sm">
+              {errorMessage}
+            </div>
           ) : null}
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="ui-button ui-button-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-60">
-            {isSubmitting ? "Signing in..." : "Sign in"}
+            className="ui-button ui-button-primary mt-2 min-h-11 w-full justify-center"
+          >
+            {isSubmitting ? "Connexion…" : "Se connecter"}
           </button>
         </form>
       </section>
