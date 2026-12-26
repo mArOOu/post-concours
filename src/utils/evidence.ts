@@ -45,12 +45,12 @@ export function getEvidenceLevel(count: number): EvidenceLevel {
 export function getEvidenceBadgeClass(tone: EvidenceTone): string {
   switch (tone) {
     case "high":
-      return "border-emerald-200 bg-emerald-50 text-emerald-800";
+      return "ui-status-success";
     case "medium":
-      return "border-sky-200 bg-sky-50 text-sky-800";
+      return "ui-status-info";
     case "low":
-      return "border-amber-200 bg-amber-50 text-amber-800";
+      return "ui-status-warning";
     case "none":
-      return "border-border bg-muted/10 text-muted";
+      return "ui-status-neutral";
   }
 }

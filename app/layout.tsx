@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
-import { Manrope, IBM_Plex_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Manrope, Newsreader } from "next/font/google";
 import "./globals.css";
+
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+});
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -29,10 +36,12 @@ export default function RootLayout({
     <html
       lang="fr"
       suppressHydrationWarning
-      className={`${manrope.variable} ${ibmPlexMono.variable} h-full antialiased`}>
+      className={`${newsreader.variable} ${manrope.variable} ${ibmPlexMono.variable} h-full antialiased`}
+    >
       <body
         suppressHydrationWarning
-        className="min-h-full flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+        className="flex min-h-full flex-col bg-[var(--background)] text-[var(--foreground)]"
+      >
         {children}
       </body>
     </html>

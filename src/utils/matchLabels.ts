@@ -21,12 +21,12 @@ export function getMatchTier(score: number): MatchTier {
 export function getMatchTierBadgeClass(tone: MatchTierTone): string {
   switch (tone) {
     case "strong":
-      return "border-emerald-200 bg-emerald-50 text-emerald-800";
+      return "ui-status-success";
     case "good":
-      return "border-accent/25 bg-accent/10 text-accent";
+      return "ui-status-info";
     case "medium":
-      return "border-amber-200 bg-amber-50 text-amber-800";
+      return "ui-status-warning";
     case "low":
-      return "border-border bg-muted/10 text-muted";
+      return "ui-status-neutral";
   }
 }
