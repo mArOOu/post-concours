@@ -11,7 +11,6 @@ import { listSpecialties } from "@/src/services/firestore/specialties";
 export const revalidate = 3600;
 
 export default async function ComparePage() {
-
   const [specialties, attributeDefinitions] = await Promise.all([
     listSpecialties().catch((error: unknown) => {
       console.error("Impossible de charger les spécialités à comparer.", error);
@@ -67,34 +66,29 @@ export default async function ComparePage() {
 
   return (
     <PublicShell>
-      <main className="mx-auto w-full max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16">
-        <section className="ui-surface-elevated p-6 sm:p-10 lg:p-12">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted">
-            Comparaison
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+      <main className="mx-auto w-full max-w-6xl px-5 pt-10 pb-8 sm:px-8 sm:pt-14">
+        <header className="animate-enter max-w-3xl">
+          <h1 className="font-display text-4xl font-normal tracking-[-0.03em] text-foreground sm:text-5xl">
             Comparer deux spécialités
           </h1>
-          <p className="mt-4 max-w-3xl text-base leading-7 text-muted sm:text-lg sm:leading-8">
-            Comparez 12 aspects du quotidien : équilibre de vie, gardes,
-            stress, urgences, gestes techniques, contact avec les patients et
-            leurs familles, suivi des patients, complexité des diagnostics,
-            revenus, installation en privé, débouchés et qualité de la
-            formation.
+          <p className="mt-4 text-base leading-7 text-muted sm:text-lg sm:leading-8">
+            Mettez côte à côte deux choix sur 12 critères concrets du quotidien,
+            du rythme de garde aux débouchés en Algérie.
           </p>
-          <Suspense
-            fallback={
-              <div className="ui-card mt-8 p-6 text-center text-sm text-muted">
-                Chargement du comparateur…
-              </div>
-            }
-          >
-            <CompareClient
-              specialties={compareSpecialties}
-              attributes={attributes}
-            />
-          </Suspense>
-        </section>
+        </header>
+
+        <Suspense
+          fallback={
+            <div className="ui-empty-state mt-8 text-center text-sm text-muted">
+              Chargement du comparateur…
+            </div>
+          }
+        >
+          <CompareClient
+            specialties={compareSpecialties}
+            attributes={attributes}
+          />
+        </Suspense>
       </main>
     </PublicShell>
   );

@@ -2,6 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  ArrowRightIcon,
+  CloseIcon,
+  SearchIcon,
+} from "@/src/components/ui/Icons";
 import { getSpecialtyCategoryLabel } from "@/src/utils/specialtyLabels";
 
 interface SpecialtyExplorerItem {
@@ -12,6 +17,7 @@ interface SpecialtyExplorerItem {
   shortSummary: string;
   keywords: string[];
   attributeScores: Record<string, number>;
+  reviewCount: number;
   source: string;
 }
 
@@ -57,57 +63,78 @@ export default function SpecialtiesExplorerClient({
   };
 
   return (
-    <div className="mt-8">
-      <label className="block">
-        <span className="text-sm font-medium">Rechercher une spécialité</span>
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Nom, domaine ou mot-clé..."
-          className="ui-input mt-2 min-h-12 w-full"
-        />
-      </label>
-
-      <div
-        className="mt-5 flex flex-wrap gap-2"
-        aria-label="Filtrer par catégorie"
-      >
-        {CATEGORY_FILTERS.map((filter) => {
-          const count =
-            filter.id === "all"
-              ? specialties.length
-              : specialties.filter(
-                  (specialty) => specialty.category === filter.id,
-                ).length;
-          const isActive = category === filter.id;
-
-          return (
+    <div className="mt-9">
+      <div className="flex flex-col gap-4 border-y border-border py-5">
+        <div className="relative max-w-xl">
+          <label htmlFor="specialty-search" className="sr-only">
+            Rechercher une spécialité
+          </label>
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            id="specialty-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Rechercher par nom, domaine ou mot-clé…"
+            className="ui-input min-h-11 pr-10 pl-10"
+          />
+          {search && (
             <button
-              key={filter.id}
               type="button"
-              aria-pressed={isActive}
-              onClick={() => setCategory(filter.id)}
-              className={`ui-chip min-h-12 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-                isActive
-                  ? "border-accent bg-accent text-accent-foreground"
-                  : "hover:border-accent"
-              }`}
+              onClick={() => setSearch("")}
+              aria-label="Effacer la recherche"
+              className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-surface-subtle hover:text-foreground"
             >
-              {filter.label} ({count})
+              <CloseIcon className="h-3.5 w-3.5" />
             </button>
-          );
-        })}
+          )}
+        </div>
+
+        <div
+          className="flex flex-wrap gap-2"
+          aria-label="Filtrer par catégorie"
+        >
+          {CATEGORY_FILTERS.map((filter) => {
+            const count =
+              filter.id === "all"
+                ? specialties.length
+                : specialties.filter(
+                    (specialty) => specialty.category === filter.id,
+                  ).length;
+            const isActive = category === filter.id;
+
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setCategory(filter.id)}
+                className={`ui-chip min-h-10 cursor-pointer tabular-nums ${
+                  isActive
+                    ? "border-foreground bg-foreground text-background"
+                    : "hover:border-accent hover:text-accent"
+                }`}
+              >
+                <span>{filter.label}</span>
+                <span className={isActive ? "opacity-75" : "text-muted"}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <p className="mt-6 text-sm text-muted" aria-live="polite">
+      <p className="mt-6 text-sm tabular-nums text-muted" aria-live="polite">
         {filteredSpecialties.length} spécialité
         {filteredSpecialties.length === 1 ? "" : "s"}
       </p>
 
       {filteredSpecialties.length === 0 ? (
-        <div className="ui-card mt-4 p-8 text-center">
-          <h2 className="text-lg font-semibold">Aucun résultat</h2>
+        <div className="ui-empty-state mt-4 text-center">
+          <h2 className="text-lg font-semibold text-foreground">
+            Aucun résultat
+          </h2>
           <p className="mt-2 text-sm text-muted">
             Aucune spécialité ne correspond à ces filtres.
           </p>
@@ -125,24 +152,33 @@ export default function SpecialtiesExplorerClient({
             <Link
               key={specialty.id}
               href={`/specialties/${specialty.slug}`}
-              className="ui-card has-hover p-5"
+              className="ui-card has-hover group flex h-full flex-col justify-between p-5"
             >
-              <div className="mb-3">
-                <h2 className="text-xl font-semibold">{specialty.name}</h2>
-                <span className="mt-1 text-xs uppercase tracking-wider text-muted">
-                  {getSpecialtyCategoryLabel(specialty.category)}
-                </span>
+              <div>
+                <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                  <span>{getSpecialtyCategoryLabel(specialty.category)}</span>
+                  {specialty.reviewCount > 0 && (
+                    <span className="font-mono tabular-nums text-accent">
+                      {specialty.reviewCount} avis
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-2 text-lg font-semibold tracking-[-0.015em] text-foreground group-hover:text-accent">
+                  {specialty.name}
+                </h2>
+                {specialty.shortSummary && (
+                  <p className="mt-2 text-sm leading-6 text-muted">
+                    {specialty.shortSummary}
+                  </p>
+                )}
               </div>
-              {specialty.shortSummary && (
-                <p className="text-sm leading-relaxed text-muted">
-                  {specialty.shortSummary}
+
+              <div className="mt-5 flex items-center justify-between gap-3 pt-2">
+                <p className="truncate text-xs text-muted">
+                  {specialty.keywords.slice(0, 3).join(" · ")}
                 </p>
-              )}
-              {specialty.keywords.length > 0 && (
-                <p className="mt-3 text-xs text-muted">
-                  {specialty.keywords.join(" · ")}
-                </p>
-              )}
+                <ArrowRightIcon className="h-3.5 w-3.5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
+              </div>
             </Link>
           ))}
         </div>
