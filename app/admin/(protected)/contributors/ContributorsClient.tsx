@@ -101,25 +101,22 @@ export default function ContributorsClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em]">
-          Remerciements communauté
+      <header>
+        <h1 className="font-display text-3xl font-normal tracking-[-0.025em] text-foreground">
+          Remerciements
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Ajoutez les personnes qui partagent l&apos;enquête en story ou dans
-          les groupes. Elles apparaissent sur la page{" "}
-          <span className="font-medium text-foreground">
+          Ajoutez les personnes qui partagent l&apos;enquête. Elles apparaissent
+          sur{" "}
+          <span className="font-mono text-xs text-foreground">
             /about#remerciements
           </span>
           .
         </p>
-      </div>
+      </header>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700"
-        >
+        <div role="alert" className="ui-error-state p-3.5 text-sm">
           {error}
         </div>
       )}
@@ -129,58 +126,68 @@ export default function ContributorsClient({
         className="ui-card grid gap-4 p-5 sm:grid-cols-2"
       >
         <label className="space-y-1.5">
-          <span className="text-sm font-medium">Nom ou pseudo *</span>
+          <span className="text-sm font-medium text-foreground">
+            Nom ou pseudo *
+          </span>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Ex : Dr Amine B."
-            className="ui-input h-11 text-sm"
+            className="ui-input h-10 text-sm"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="text-sm font-medium">Rôle / spécialité</span>
+          <span className="text-sm font-medium text-foreground">
+            Rôle / spécialité
+          </span>
           <input
             type="text"
             value={role}
             onChange={(e) => setRole(e.target.value)}
             placeholder="Ex : Résident en radiologie"
-            className="ui-input h-11 text-sm"
+            className="ui-input h-10 text-sm"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="text-sm font-medium">Pseudo / handle</span>
+          <span className="text-sm font-medium text-foreground">
+            Pseudo / handle
+          </span>
           <input
             type="text"
             value={handle}
             onChange={(e) => setHandle(e.target.value)}
             placeholder="Ex : @dr_amine"
-            className="ui-input h-11 text-sm"
+            className="ui-input h-10 text-sm"
           />
         </label>
 
         <label className="space-y-1.5">
-          <span className="text-sm font-medium">Lien profil (optionnel)</span>
+          <span className="text-sm font-medium text-foreground">
+            Lien profil (optionnel)
+          </span>
           <input
             type="url"
             value={profileUrl}
             onChange={(e) => setProfileUrl(e.target.value)}
             placeholder="https://instagram.com/..."
-            className="ui-input h-11 text-sm"
+            className="ui-input h-10 text-sm"
           />
         </label>
 
         <label className="space-y-1.5 sm:col-span-2 sm:max-w-xs">
-          <span className="text-sm font-medium">Type de contribution</span>
+          <span className="text-sm font-medium text-foreground">
+            Type de contribution
+          </span>
           <select
             value={contributionType}
             onChange={(e) =>
               setContributionType(e.target.value as ContributorType)
             }
-            className="ui-select h-11 text-sm"
+            className="ui-select h-10 text-sm"
           >
             <option value="story-share">Partage en story</option>
             <option value="community-relay">Relais communauté</option>
@@ -192,37 +199,35 @@ export default function ContributorsClient({
           <button
             type="submit"
             disabled={busy}
-            className="ui-button ui-button-primary min-h-11 disabled:opacity-50"
+            className="ui-button ui-button-primary min-h-10 px-5 text-xs"
           >
-            {busy ? "Enregistrement..." : "Ajouter aux remerciements"}
+            {busy ? "Enregistrement…" : "Ajouter aux remerciements"}
           </button>
         </div>
       </form>
 
       {contributors.length === 0 ? (
-        <div className="ui-empty-state">
+        <div className="ui-empty-state text-center">
           <p className="text-sm text-muted">
             Aucun contributeur ajouté pour l&apos;instant.
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="ui-card divide-y divide-border overflow-hidden">
           {contributors.map((item) => (
             <article
               key={item.id}
-              className="ui-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-semibold">{item.name}</h2>
+                  <h2 className="font-semibold text-foreground">{item.name}</h2>
                   <span className="ui-chip">
                     {TYPE_LABELS[item.contributionType] ?? "Contributeur"}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      item.active
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-600"
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                      item.active ? "ui-status-success" : "ui-status-neutral"
                     }`}
                   >
                     {item.active ? "Visible" : "Masqué"}
@@ -248,7 +253,7 @@ export default function ContributorsClient({
                   type="button"
                   disabled={busy}
                   onClick={() => void toggleActive(item)}
-                  className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs disabled:opacity-50"
+                  className="ui-button ui-button-secondary min-h-9 px-3 py-1.5 text-xs"
                 >
                   {item.active ? "Masquer" : "Afficher"}
                 </button>
@@ -256,7 +261,7 @@ export default function ContributorsClient({
                   type="button"
                   disabled={busy}
                   onClick={() => void handleDelete(item)}
-                  className="ui-button ui-button-ghost min-h-9 px-3 py-1.5 text-xs text-red-600 disabled:opacity-50"
+                  className="ui-button ui-button-ghost min-h-9 px-3 py-1.5 text-xs text-[var(--status-danger-fg)]"
                 >
                   Supprimer
                 </button>

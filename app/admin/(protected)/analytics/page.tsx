@@ -8,7 +8,10 @@ import { requireAdminPageSession } from "@/lib/auth/session";
 function formatDate(iso: string) {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("fr-FR", {
-    day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
@@ -54,7 +57,10 @@ export default async function AdminAnalyticsPage() {
     const key = ts.slice(0, 10);
     if (counts[key] !== undefined) counts[key]++;
   }
-  const dailyCounts = Object.entries(counts).map(([date, count]) => ({ date, count }));
+  const dailyCounts = Object.entries(counts).map(([date, count]) => ({
+    date,
+    count,
+  }));
 
   const matchCounts: Record<string, number> = {};
   if (scoringModel && activeSpecialties.length > 0) {
@@ -71,7 +77,8 @@ export default async function AdminAnalyticsPage() {
         questions,
       );
       if (results.length > 0) {
-        matchCounts[results[0].specialtyName] = (matchCounts[results[0].specialtyName] ?? 0) + 1;
+        matchCounts[results[0].specialtyName] =
+          (matchCounts[results[0].specialtyName] ?? 0) + 1;
       }
     }
   }
@@ -84,57 +91,66 @@ export default async function AdminAnalyticsPage() {
   const recentCount = recentResponses.length;
   const weekCount = dailyCounts.reduce((a, d) => a + d.count, 0);
   const maxDaily = Math.max(...dailyCounts.map((x) => x.count), 1);
+  const maxMatch = Math.max(...topMatches.map((x) => x.count), 1);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Analytique</h1>
-        <p className="text-sm text-muted mt-1">
-          Vue d&apos;ensemble des réponses, tendances, et spécialités les plus recommandées.
+      <header>
+        <h1 className="font-display text-3xl font-normal tracking-[-0.025em] text-foreground">
+          Analytique
+        </h1>
+        <p className="mt-1 text-sm text-muted">
+          Vue d&apos;ensemble des réponses étudiants et spécialités les plus
+          recommandées.
         </p>
-      </div>
+      </header>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="ui-card-elevated p-5 flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent text-xl font-bold">
+        <article className="ui-card p-5">
+          <p className="text-xs font-medium text-muted">Total réponses</p>
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-foreground">
             {totalCount}
-          </div>
-          <div>
-            <p className="text-sm font-medium">Total réponses</p>
-            <p className="text-xs text-muted">Toutes les soumissions</p>
-          </div>
-        </div>
-        <div className="ui-card-elevated p-5 flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-600 text-xl font-bold">
+          </p>
+        </article>
+        <article className="ui-card p-5">
+          <p className="text-xs font-medium text-muted">7 derniers jours</p>
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-foreground">
             {weekCount}
-          </div>
-          <div>
-            <p className="text-sm font-medium">7 derniers jours</p>
-            <p className="text-xs text-muted">Réponses récentes</p>
-          </div>
-        </div>
-        <div className="ui-card-elevated p-5 flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 text-xl font-bold">
+          </p>
+        </article>
+        <article className="ui-card p-5">
+          <p className="text-xs font-medium text-muted">Soumissions récentes</p>
+          <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-foreground">
             {recentCount}
-          </div>
-          <div>
-            <p className="text-sm font-medium">Réponses récentes</p>
-            <p className="text-xs text-muted">20 dernières soumissions</p>
-          </div>
-        </div>
+          </p>
+        </article>
       </div>
 
-      <section className="ui-card p-5">
-        <h2 className="text-sm font-medium text-foreground/60 mb-4">Tendance quotidienne (7 jours)</h2>
-        <div className="flex items-end gap-2 h-32">
+      <section className="ui-card p-6">
+        <h2 className="mb-5 text-sm font-semibold text-foreground">
+          Tendance quotidienne (7 jours)
+        </h2>
+        <div className="flex h-36 items-end gap-3">
           {dailyCounts.map((d) => {
-            const pct = (d.count / maxDaily) * 100;
+            const pct = d.count === 0 ? 4 : Math.max((d.count / maxDaily) * 100, 10);
             return (
-              <div key={d.date} className="flex-1 flex flex-col items-center gap-1">
-                <span className="text-[10px] text-muted">{d.count}</span>
-                <div className="rounded-t-lg bg-accent/70 transition-all" style={{ height: `${Math.max(pct, 4)}%` }} />
-                <span className="text-[10px] text-muted">
-                  {new Date(d.date).toLocaleDateString("fr-FR", { weekday: "short" })}
+              <div
+                key={d.date}
+                className="flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+              >
+                <span className="font-mono text-xs tabular-nums text-muted">
+                  {d.count}
+                </span>
+                <div
+                  className={`w-full max-w-12 rounded-t-lg transition-all ${
+                    d.count > 0 ? "bg-accent" : "bg-surface-subtle"
+                  }`}
+                  style={{ height: `${pct}%` }}
+                />
+                <span className="text-[11px] capitalize text-muted">
+                  {new Date(d.date).toLocaleDateString("fr-FR", {
+                    weekday: "short",
+                  })}
                 </span>
               </div>
             );
@@ -142,52 +158,88 @@ export default async function AdminAnalyticsPage() {
         </div>
       </section>
 
-      <section className="ui-card p-5">
-        <h2 className="text-sm font-medium text-foreground/60 mb-4">Spécialités les plus recommandées</h2>
+      <section className="ui-card p-6">
+        <h2 className="mb-4 text-sm font-semibold text-foreground">
+          Spécialités les plus recommandées
+        </h2>
         {topMatches.length === 0 ? (
-          <p className="text-sm text-muted">Pas assez de données pour afficher les matches.</p>
+          <p className="text-sm text-muted">
+            Pas assez de données pour afficher le classement.
+          </p>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {topMatches.map((m, i) => (
-              <div key={i} className="flex items-center justify-between rounded-lg border border-border/30 bg-white/40 px-4 py-2.5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted">
-                    {i + 1}
-                  </span>
-                  <span className="font-medium">{m.name}</span>
+              <div key={m.name} className="flex items-center gap-4 py-3">
+                <span className="w-6 shrink-0 font-mono text-xs font-semibold tabular-nums text-muted">
+                  #{i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate font-medium text-foreground">
+                      {m.name}
+                    </span>
+                    <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
+                      {m.count}
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-subtle">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: `${(m.count / maxMatch) * 100}%` }}
+                    />
+                  </div>
                 </div>
-                <span className="ui-badge">{m.count} vote{m.count !== 1 ? "s" : ""}</span>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      <section className="ui-card p-5">
-        <h2 className="text-sm font-medium text-foreground/60 mb-4">Réponses récentes</h2>
+      <section className="ui-card overflow-hidden">
+        <div className="border-b border-border px-6 py-4">
+          <h2 className="text-sm font-semibold text-foreground">
+            Réponses récentes
+          </h2>
+        </div>
         {recentResponses.length === 0 ? (
-          <p className="text-sm text-muted">Aucune réponse en base.</p>
+          <p className="px-6 py-8 text-sm text-muted">
+            Aucune réponse enregistrée.
+          </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border/30 bg-white/30">
-            <table className="w-full border-collapse text-sm">
+          <div className="overflow-x-auto">
+            <table className="ui-table">
               <thead>
-                <tr className="border-b border-border/40 bg-muted/20">
-                  <th className="px-3 py-2 text-left font-medium text-foreground/60">ID</th>
-                  <th className="px-3 py-2 text-left font-medium text-foreground/60">Répondu le</th>
-                  <th className="px-3 py-2 text-left font-medium text-foreground/60">Questions répondues</th>
-                  <th className="px-3 py-2 text-left font-medium text-foreground/60">Score match</th>
+                <tr>
+                  <th>ID</th>
+                  <th>Date</th>
+                  <th>Questions répondues</th>
+                  <th>Statut</th>
                 </tr>
               </thead>
               <tbody>
                 {recentResponses.map((r) => {
                   const answeredCount = Object.keys(r.answers).length;
                   return (
-                    <tr key={r.id} className="border-b border-border/20 hover:bg-white/50">
-                      <td className="px-3 py-2 font-mono text-xs text-muted">{r.id.slice(0, 8)}…</td>
-                      <td className="px-3 py-2 text-muted">{formatDate(r.createdAt)}</td>
-                      <td className="px-3 py-2"><span className="ui-badge">{answeredCount} q</span></td>
-                      <td className="px-3 py-2">
-                        <span className="text-sm font-medium text-accent">
+                    <tr key={r.id}>
+                      <td className="font-mono text-xs text-muted">
+                        {r.id.slice(0, 8)}…
+                      </td>
+                      <td className="whitespace-nowrap text-muted">
+                        {formatDate(r.createdAt)}
+                      </td>
+                      <td>
+                        <span className="ui-chip font-mono tabular-nums">
+                          {answeredCount} q
+                        </span>
+                      </td>
+                      <td>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                            answeredCount > 0
+                              ? "ui-status-success"
+                              : "ui-status-neutral"
+                          }`}
+                        >
                           {answeredCount > 0 ? "Calculé" : "—"}
                         </span>
                       </td>
